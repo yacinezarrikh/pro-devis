@@ -1291,7 +1291,8 @@ function viewDashboard(){
     const c=document.createElement('div');
     c.className='card'; c.style.marginBottom='16px';
     c.innerHTML='<div class="empty"><div class="big">▦</div><h3>'+esc(t('dash.emptyTitle'))+'</h3><p>'+esc(t('dash.emptyText'))+'</p><button class="btn btn-primary" data-act="new">'+esc(t('action.newQuote'))+'</button></div>';
-    wrap.insertBefore(c,wrap.firstChild);
+    const anchor=wrap.querySelector('.kpi-grid');
+    if(anchor) wrap.insertBefore(c,anchor); else wrap.appendChild(c);
   }
   return wrap;
 }
