@@ -225,6 +225,16 @@ const D = {
 'set.supabaseKey':['Clé anon','مفتاح anon','Anon key'],
 'set.supabaseConnect':['Connecter','ربط','Connect'],
 
+'privacy.title':['Confidentialité','الخصوصية','Privacy'],
+'privacy.open':['Politique de confidentialité','سياسة الخصوصية','Privacy policy'],
+'privacy.p1':['Pas de compte, pas d\'inscription : l\'application s\'ouvre et fonctionne directement.','بلا حساب و بلا تسجيل: التطبيق يشتغل مباشرة.','No account, no sign-up: the app opens and just works.'],
+'privacy.p2':['Vos devis restent sur cet appareil, sauf si vous activez la synchronisation.','عروضك تبقى فـ هذا الجهاز، إلا إذا شغلت المزامنة.','Your quotes stay on this device unless you turn on cloud sync.'],
+'privacy.p3':['L\'identifiant de synchronisation est la seule clé de vos données : gardez-le.','معرف المزامنة هو المفتاح الوحيد لبياناتك: حافظ عليه.','The sync ID is the only key to your data: keep it.'],
+'privacy.p4':['Aucune statistique, aucune publicité, aucun script extérieur.','لا إحصائيات، لا إعلانات، لا سكريبتات خارجية.','No analytics, no ads, no third-party scripts.'],
+'privacy.p5':['L\'assistant IA est facultatif : avec une clé Gemini le texte part chez Google, sans clé tout reste sur l\'appareil.','المساعد الذكي اختياري: بمفتاح Gemini النص كيمشي عند Google، وبلا مفتاح كلشي كيبقى فـ الجهاز.','The AI assistant is optional: with a Gemini key the text goes to Google, without one everything stays on the device.'],
+'privacy.p6':['Vous pouvez exporter toutes vos données à tout moment : Paramètres puis Exporter tout.','يمكنك تصدير جميع بياناتك فـ أي وقت: الإعدادات ثم تصدير الكل.','You can export all your data at any time: Settings, then Export everything.'],
+'set.exportAll':['Exporter tout','تصدير الكل','Export everything'],
+'set.exportAllHint':['Un fichier JSON avec tous vos devis, clients et articles.','ملف JSON فيه جميع العروض و الزبناء و المنتجات.','One JSON file with all your quotes, customers and items.'],
 'set.syncId':['Identifiant de synchronisation','معرف المزامنة','Sync ID'],
 'set.syncIdHint':['Cet identifiant protège vos données: la base n\'accepte que la ligne qui lui correspond. Collez le même identifiant sur vos autres appareils pour retrouver vos devis.','هذا المعرف يحمي بياناتك: قاعدة البيانات لا تقبل إلا السطر المطابق له. الصقه في أجهزتك الأخرى لتجد عروضك.','This ID protects your data: the database only accepts the row that matches it. Paste the same ID on your other devices to get your quotes back.'],
 'set.newSyncId':['Nouvel identifiant','معرف جديد','New ID'],
@@ -1316,7 +1326,7 @@ function statusSelect(q,onChange){
 /* ---------------- router ---------------- */
 const ROUTES={
   '': 'dashboard', 'dashboard':'dashboard', 'quotes':'quotes', 'quote':'editor', 'customers':'customers',
-  'products':'products', 'templates':'templates', 'settings':'settings'
+  'products':'products', 'templates':'templates', 'settings':'settings', 'privacy':'privacy'
 };
 let current={view:'dashboard',param:null};
 function route(){
@@ -1330,7 +1340,7 @@ function route(){
   window.scrollTo(0,0);
 }
 function setTitle(txt){ $('#page-title').textContent=txt; }
-const TITLES={dashboard:'nav.dashboard',quotes:'nav.quotes',customers:'nav.customers',products:'nav.products',templates:'nav.templates',settings:'nav.settings'};
+const TITLES={dashboard:'nav.dashboard',quotes:'nav.quotes',customers:'nav.customers',products:'nav.products',templates:'nav.templates',settings:'nav.settings',privacy:'privacy.title'};
 function render(){
   const root=$('#view');
   root.innerHTML='';
@@ -1679,7 +1689,9 @@ function viewSettings(){
   '<div class="grid g2" style="margin-top:14px">'+
     '<div class="panel"><div class="panel-head"><h3>'+esc(t('set.data'))+'</h3></div><div class="panel-body">'+
       '<p class="muted small">'+esc(t('set.storageText'))+'</p>'+
-      '<div class="row"><button class="btn" data-act="export">'+esc(t('set.exportJson'))+'</button><button class="btn" data-act="import">'+esc(t('set.importJson'))+'</button><button class="btn btn-danger" data-act="reset">'+esc(t('set.resetAll'))+'</button></div>'+
+      '<div class="row" style="margin-bottom:8px"><button class="btn btn-primary" data-act="export">'+esc(t('set.exportAll'))+'</button></div>'+
+      '<div class="hint" style="margin-bottom:12px">'+esc(t('set.exportAllHint'))+'</div>'+
+      '<div class="row"><button class="btn" data-act="import">'+esc(t('set.importJson'))+'</button><button class="btn btn-danger" data-act="reset">'+esc(t('set.resetAll'))+'</button><a class="btn" href="#/privacy">'+esc(t('privacy.open'))+'</a></div>'+
       '<input id="import-file" type="file" accept="application/json" style="display:none">'+
     '</div></div>'+
     '<div class="panel"><div class="panel-head"><h3>'+esc(t('set.ai'))+'</h3></div><div class="panel-body">'+
@@ -1779,7 +1791,19 @@ async function sbSyncNow(){
 }
 
 window.Views=window.Views||{};
-Views.customers=viewCustomers; Views.products=viewProducts; Views.templates=viewTemplates; Views.settings=viewSettings;
+
+/* ---------- privacy ---------- */
+function viewPrivacy(){
+  const wrap=document.createElement('div');
+  const lines=['privacy.p1','privacy.p2','privacy.p3','privacy.p4','privacy.p5','privacy.p6'];
+  wrap.innerHTML='<div class="panel" style="max-width:760px"><div class="panel-head"><h3>'+esc(t('privacy.title'))+'</h3></div>'+
+    '<div class="panel-body"><ul class="privacy-list">'+lines.map(k=>'<li>'+esc(t(k))+'</li>').join('')+'</ul>'+
+    '<div class="row" style="margin-top:16px"><a class="btn btn-primary" href="#/settings">'+esc(t('set.exportAll'))+'</a>'+
+    '<a class="btn" href="#/dashboard">'+esc(t('nav.dashboard'))+'</a></div></div></div>';
+  return wrap;
+}
+
+Views.customers=viewCustomers; Views.products=viewProducts; Views.templates=viewTemplates; Views.settings=viewSettings; Views.privacy=viewPrivacy;
 window.UI2={customerModal,productModal,templatePreview,saveSettings,sbConnect,sbNewSyncId,sbSyncNow,sampleQuote,field};
 })();
 /* editor — quote editor */
@@ -2495,6 +2519,8 @@ function boot(){
   window.Views=window.Views||{};
   Views.editor=function(param){ return Editor.render(param); };
   UI.route();
+  // when the network comes back, push whatever was written offline
+  window.addEventListener('online',()=>{ if(Store.remoteReady&&Store.remoteReady()) Store.pushRemote(); });
   // pull the synced state once, and adopt it only when it is newer than this device
   if(Store.remoteReady&&Store.remoteReady()){
     Store.pullRemote().then(row=>{

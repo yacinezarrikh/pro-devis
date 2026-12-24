@@ -335,3 +335,8 @@ html[dir="rtl"] *,.doc[dir="rtl"] *{letter-spacing:normal!important;text-transfo
   #btn-new-quote-2{display:none}
   .preview-bar select{flex:1;min-width:120px}
 }
+
+/* privacy page */
+.privacy-list{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:10px;font-size:14.5px;line-height:1.6}
+.privacy-list li{padding-inline-start:2px}
+html[dir="rtl"] .privacy-list{padding-inline-start:0;padding-inline-end:20px}
