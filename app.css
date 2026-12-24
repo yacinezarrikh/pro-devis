@@ -188,10 +188,11 @@ table.tbl tbody tr:hover{background:#fafbfe}
 .line-row .del{border:0;background:transparent;color:var(--ink-4);cursor:pointer;font-size:15px;padding:4px;border-radius:6px}
 .line-row .del:hover{color:var(--bad);background:var(--bad-soft)}
 @media(max-width:760px){
-  .line-row{grid-template-columns:1fr 1fr;grid-template-areas:"d d" "q u" "p v" "t t";gap:6px;padding:10px}
+  .line-row{grid-template-columns:1fr 1fr;grid-template-areas:"d d" "q u" "p v" "r a" "t t";gap:6px;padding:10px}
   .line-row.head{display:none}
   .line-row .c-desc{grid-area:d}.line-row .c-qty{grid-area:q}.line-row .c-unit{grid-area:u}
-  .line-row .c-price{grid-area:p}.line-row .c-vat{grid-area:v}.line-row .c-tot{grid-area:t;text-align:start;display:flex;justify-content:space-between;align-items:center}
+  .line-row .c-price{grid-area:p}.line-row .c-vat{grid-area:v}.line-row .c-disc{grid-area:r}.line-row .c-acts{grid-area:a}
+  .line-row .c-tot{grid-area:t;text-align:start;display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid var(--line-2)}
   .line-row .del{grid-area:none;justify-self:end}
   .line-row input,.line-row select{padding:9px 10px;font-size:14px}
 }
@@ -250,7 +251,7 @@ table.tbl tbody tr:hover{background:#fafbfe}
 .doc .d-totals td.v{text-align:end;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .doc .d-totals tr.grand td{border-top:2px solid var(--d-ink);font-size:12.5px;font-weight:800;padding-top:7px;color:var(--d-ink)}
 .doc .d-totals tr.deposit td{color:#475467;font-size:9.8px}
-.doc .d-words{margin-top:10px;font-size:9.5px;color:#475467;font-style:italic}
+.doc .d-words{margin-top:10px;font-size:9.5px;color:#475467;font-style:italic;text-align:start}
 .doc .d-terms{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;font-size:9.3px;color:#344054}
 .doc .d-terms h4{font-size:8.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--d-accent);margin-bottom:2px;font-weight:800}
 .doc .d-sign{margin-top:auto;padding-top:16px;display:flex;gap:16px;align-items:flex-end}
@@ -309,6 +310,10 @@ table.tbl tbody tr:hover{background:#fafbfe}
 /* preview modal */
 .preview-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line-2);background:#fcfdff}
 .preview-body{background:#eef1f7;padding:14px;overflow:auto;max-height:calc(100vh - 160px)}
+
+/* ---------- Arabic typography ---------- */
+html[dir="rtl"] *,.doc[dir="rtl"] *{letter-spacing:normal!important;text-transform:none!important}
+.doc[dir="rtl"] .d-doc-title .t{font-size:25px;line-height:1.25}
 
 /* ---------- print ---------- */
 .print-root{display:none}
