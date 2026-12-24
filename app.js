@@ -212,7 +212,14 @@ const D = {
 'set.supabaseUrl':['URL du projet','رابط المشروع','Project URL'],
 'set.supabaseKey':['Clé anon','مفتاح anon','Anon key'],
 'set.supabaseConnect':['Connecter','ربط','Connect'],
-'set.supabaseConnected':['Connecté','مربوط','Connected'],
+
+'set.syncId':['Identifiant de synchronisation','معرف المزامنة','Sync ID'],
+'set.syncIdHint':['Cet identifiant protège vos données: la base n\'accepte que la ligne qui lui correspond. Collez le même identifiant sur vos autres appareils pour retrouver vos devis.','هذا المعرف يحمي بياناتك: قاعدة البيانات لا تقبل إلا السطر المطابق له. الصقه في أجهزتك الأخرى لتجد عروضك.','This ID protects your data: the database only accepts the row that matches it. Paste the same ID on your other devices to get your quotes back.'],
+'set.newSyncId':['Nouvel identifiant','معرف جديد','New ID'],
+'set.newSyncIdAsk':['Générer un nouvel identifiant ? Les appareils qui gardent l\'ancien ne verront plus ces données.','توليد معرف جديد؟ الأجهزة التي تحتفظ بالقديم لن ترى هذه البيانات.','Generate a new ID? Devices keeping the old one will no longer see this data.'],
+'set.newSyncIdDone':['Nouvel identifiant créé','تم إنشاء معرف جديد','New ID created'],
+'set.syncNow':['Synchroniser','مزامنة','Sync now'],
+'set.syncDone':['Synchronisé','تمت المزامنة','Synced'],'set.supabaseConnected':['Connecté','مربوط','Connected'],
 'set.geminiKey':['Clé API Gemini','مفتاح Gemini','Gemini API key'],
 'set.geminiHint':['Sans clé, l\'assistant utilise le moteur local (gratuit, hors ligne). Avec une clé, il passe au modèle Google Gemini. La clé reste sur cet appareil.','بلا مفتاح، المساعد يستعمل المحرك المحلي (مجاني). مع مفتاح، ينتقل إلى نموذج Google Gemini. المفتاح يبقى على هذا الجهاز.','Without a key the assistant uses the local engine (free, offline). With a key it uses Google Gemini. The key stays on this device.'],
 'ai.title':['Assistant devis','مساعد العرض','Quote assistant'],
@@ -352,7 +359,7 @@ function emptyState(){
       defaults:{lang:'fr',docLang:'fr',currency:'MAD',vat:20,template:'modern',validity:30,deposit:0,payment:'Paiement à 30 jours. Acompte de 30% à la commande, solde à la livraison.',delivery:'',notes:''},
       numbering:{quote:'DEV-{YYYY}-{0000}',invoice:'FAC-{YYYY}-{0000}'},
       brand:{color:'#1d4ed8'},
-      supabase:{url:'',key:''},
+      supabase:{url:'',key:'',syncId:''},
       gemini:{key:'',model:'gemini-2.0-flash'}
     },
     counters:{quote:1,invoice:1},
@@ -376,29 +383,56 @@ function deepMerge(base,extra){
   return out;
 }
 function persist(){
+  S.savedAt=new Date().toISOString();
   try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){ console.warn('save failed',e); }
-  if(S.settings.supabase.url&&S.settings.supabase.key) pushRemote();
+  if(remoteReady()) pushRemote();
 }
 function save(){ clearTimeout(saveTimer); saveTimer=setTimeout(persist,150); }
 function saveNow(){ clearTimeout(saveTimer); persist(); }
 
-/* ---- optional Supabase sync (PostgREST, single state row) ---- */
+/* ---- optional Supabase sync (PostgREST, one state row per sync id) ----
+   The publishable/anon key is public by design; row-level security on app_state only
+   lets a request touch the row whose id equals its x-sync-key header. So the sync id
+   (kept in this device's local settings) is what actually protects the data. */
+function newSyncId(){
+  const b=new Uint8Array(16);
+  (window.crypto&&crypto.getRandomValues)?crypto.getRandomValues(b):b.forEach((_,i)=>b[i]=Math.floor(Math.random()*256));
+  return Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function remoteReady(){ const sb=S.settings.supabase; return !!(sb.url&&sb.key&&sb.syncId); }
+function sbHeaders(extra){
+  const sb=S.settings.supabase;
+  return Object.assign({'apikey':sb.key,'Authorization':'Bearer '+sb.key,'x-sync-key':sb.syncId},extra||{});
+}
 async function pushRemote(){
-  const u=S.settings.supabase.url.replace(/\/$/,''), k=S.settings.supabase.key;
+  if(!remoteReady()) return false;
+  const u=S.settings.supabase.url.replace(/\/$/,'');
   try{
-    await fetch(u+'/rest/v1/app_state',{method:'POST',headers:{'apikey':k,'Authorization':'Bearer '+k,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates'},body:JSON.stringify({id:'default',state:S,updated_at:new Date().toISOString()})});
-    remote=true;
-  }catch(e){ remote=false; }
+    const r=await fetch(u+'/rest/v1/app_state',{method:'POST',headers:sbHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:S.settings.supabase.syncId,state:S,updated_at:new Date().toISOString()})});
+    remote=r.ok; return r.ok;
+  }catch(e){ remote=false; return false; }
 }
 async function pullRemote(){
-  const u=S.settings.supabase.url.replace(/\/$/,''), k=S.settings.supabase.key;
-  if(!u||!k) return null;
+  if(!remoteReady()) return null;
+  const sb=S.settings.supabase, u=sb.url.replace(/\/$/,'');
   try{
-    const r=await fetch(u+'/rest/v1/app_state?id=eq.default&select=state',{headers:{'apikey':k,'Authorization':'Bearer '+k}});
+    const r=await fetch(u+'/rest/v1/app_state?id=eq.'+encodeURIComponent(sb.syncId)+'&select=state,updated_at',{headers:sbHeaders()});
+    if(!r.ok) return null;
     const j=await r.json();
-    if(Array.isArray(j)&&j[0]&&j[0].state) return j[0].state;
-  }catch(e){}
-  return null;
+    if(Array.isArray(j)&&j[0]&&j[0].state){ remote=true; return j[0]; }
+    remote=true; return null;
+  }catch(e){ remote=false; return null; }
+}
+function applyRemote(remoteState){
+  if(!remoteState||typeof remoteState!=='object') return false;
+  const cur=S;
+  const settings=deepMerge(emptyState().settings,remoteState.settings||{});
+  settings.supabase=cur.settings.supabase;            /* device-local, never overwritten */
+  settings.gemini=cur.settings.gemini;
+  S=Object.assign(emptyState(),remoteState,{settings});
+  S.savedAt=remoteState.savedAt||new Date().toISOString();
+  try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){}
+  return true;
 }
 function isRemote(){ return remote; }
 
@@ -581,7 +615,7 @@ window.Store={
   fmtMoney, fmtNum, fmtDate, monthKey, nextNumber, bumpCounter, computeTotals, effectiveStatus,
   newQuote, defaultItem, upsertQuote, getQuote, deleteQuote, setStatus, duplicateQuote,
   saveCustomer, findCustomerByName, touchCustomerFromQuote, saveProduct, bumpProductUse,
-  stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, pullRemote, pushRemotePublic:pushRemote, isRemote, emptyState,
+  stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState,
   get settings(){return S.settings;}, CUR
 };
 })();
@@ -1609,7 +1643,11 @@ function viewSettings(){
   '<div class="panel" style="margin-top:14px"><div class="panel-head"><h3>'+esc(t('set.supabase'))+'</h3></div><div class="panel-body">'+
     '<p class="muted small">'+esc(t('set.supabaseText'))+'</p><div class="grid g2">'+
     f('sbUrl',t('set.supabaseUrl'),st.supabase.url)+f('sbKey',t('set.supabaseKey'),st.supabase.key)+
-    '</div><div class="row" style="margin-top:10px"><button class="btn" data-act="sb-connect">'+esc(t('set.supabaseConnect'))+'</button>'+
+    f('sbSync',t('set.syncId'),st.supabase.syncId)+
+    '</div><div class="hint" style="margin-top:6px">'+esc(t('set.syncIdHint'))+'</div>'+
+    '<div class="row" style="margin-top:10px"><button class="btn" data-act="sb-connect">'+esc(t('set.supabaseConnect'))+'</button>'+
+    '<button class="btn" data-act="sb-newsync">'+esc(t('set.newSyncId'))+'</button>'+
+    '<button class="btn btn-primary" data-act="sb-sync">'+esc(t('set.syncNow'))+'</button>'+
     '<span class="pill '+(Store.isRemote()?'accepted':'draft')+'">'+esc(Store.isRemote()?t('set.supabaseConnected'):t('set.storage'))+'</span></div>'+
   '</div></div>';
   setTimeout(()=>{
@@ -1658,24 +1696,44 @@ function saveSettings(){
   st.gemini.key=g('gemini')||'';
   st.supabase.url=g('sbUrl')||'';
   st.supabase.key=g('sbKey')||'';
+  st.supabase.syncId=g('sbSync')||'';
   Store.saveNow();
   toast(t('set.saved'),'ok');
   UI.render();
 }
 async function sbConnect(){
   const st=S().settings;
-  const u=document.querySelector('#s_sbUrl'), k=document.querySelector('#s_sbKey');
+  const u=document.querySelector('#s_sbUrl'), k=document.querySelector('#s_sbKey'), y=document.querySelector('#s_sbSync');
   st.supabase.url=(u.value||'').trim().replace(/\/$/,''); st.supabase.key=(k.value||'').trim();
+  st.supabase.syncId=((y&&y.value)||'').trim();
+  if(st.supabase.url&&st.supabase.key&&!st.supabase.syncId){ st.supabase.syncId=Store.newSyncId(); }
   Store.saveNow();
   if(!st.supabase.url||!st.supabase.key){ toast(t('set.storage'),''); return; }
-  await Store.pushRemotePublic();
-  const remote=await Store.pullRemote();
-  toast(remote?t('set.supabaseConnected'):t('set.storage'),remote?'ok':'err');
+  const row=await Store.pullRemote();
+  if(row&&row.state&&(row.updated_at||'')>(S().savedAt||'')) Store.applyRemote(row.state);
+  const ok=await Store.pushRemote();
+  toast(ok?t('set.supabaseConnected'):t('set.storage'),ok?'ok':'err');
+  UI.render();
+}
+async function sbNewSyncId(){
+  const st=S().settings;
+  if(!confirm(t('set.newSyncIdAsk'))) return;
+  st.supabase.syncId=Store.newSyncId(); Store.saveNow(); UI.render();
+  toast(t('set.newSyncIdDone'),'ok');
+}
+async function sbSyncNow(){
+  const st=S().settings;
+  if(!Store.remoteReady()){ toast(t('set.storage'),''); return; }
+  const row=await Store.pullRemote();
+  if(row&&row.state&&(row.updated_at||'')>(S().savedAt||'')) Store.applyRemote(row.state);
+  const ok=await Store.pushRemote();
+  toast(ok?t('set.syncDone'):t('set.storage'),ok?'ok':'err');
+  UI.render();
 }
 
 window.Views=window.Views||{};
 Views.customers=viewCustomers; Views.products=viewProducts; Views.templates=viewTemplates; Views.settings=viewSettings;
-window.UI2={customerModal,productModal,templatePreview,saveSettings,sbConnect,sampleQuote,field};
+window.UI2={customerModal,productModal,templatePreview,saveSettings,sbConnect,sbNewSyncId,sbSyncNow,sampleQuote,field};
 })();
 /* editor — quote editor */
 (function(){
@@ -2313,7 +2371,9 @@ document.addEventListener('click',e=>{
     },
     'import':()=>$('#import-file').click(),
     'reset':async()=>{ if(await confirmBox(t('set.resetConfirm'))){ Store.resetAll(); UI.render(); toast(t('toast.deleted'),'ok'); } },
-    'sb-connect':()=>UI2.sbConnect()
+    'sb-connect':()=>UI2.sbConnect(),
+    'sb-newsync':()=>UI2.sbNewSyncId(),
+    'sb-sync':()=>UI2.sbSyncNow()
   };
   if(map[act]){ e.preventDefault(); map[act](); }
 });
@@ -2336,10 +2396,10 @@ function boot(){
   window.Views=window.Views||{};
   Views.editor=function(param){ return Editor.render(param); };
   UI.route();
-  // pull remote state once if configured
-  if(S().settings.supabase.url&&S().settings.supabase.key){
-    Store.pullRemote().then(remote=>{
-      if(remote&&Array.isArray(remote.quotes)){ /* keep local if newer */ }
+  // pull the synced state once, and adopt it only when it is newer than this device
+  if(Store.remoteReady&&Store.remoteReady()){
+    Store.pullRemote().then(row=>{
+      if(row&&row.state&&(row.updated_at||'')>(S().savedAt||'')){ Store.applyRemote(row.state); UI.render(); }
     });
   }
 }
