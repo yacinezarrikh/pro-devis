@@ -360,7 +360,7 @@ function emptyState(){
       numbering:{quote:'DEV-{YYYY}-{0000}',invoice:'FAC-{YYYY}-{0000}'},
       brand:{color:'#1d4ed8'},
       supabase:{url:'',key:'',syncId:''},
-      gemini:{key:'',model:'gemini-2.0-flash'}
+      gemini:{key:'',model:'gemini-3.1-flash-lite'}
     },
     counters:{quote:1,invoice:1},
     customers:[], products:[], quotes:[], activity:[],
@@ -1182,12 +1182,13 @@ function structure(trade){
   };
   return map[trade]||[['Fournitures','Fournitures'],['Main d\'œuvre','Main d\'œuvre']];
 }
+const DEFAULT_MODEL='gemini-3.1-flash-lite';
 /* optional Gemini */
 async function gemini(prompt){
   const s=Store.settings.gemini;
   if(!s.key) return null;
-  const url='https://generativelanguage.googleapis.com/v1beta/models/'+(s.model||'gemini-2.0-flash')+':generateContent?key='+encodeURIComponent(s.key);
-  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.3,maxOutputTokens:800}})});
+  const url='https://generativelanguage.googleapis.com/v1beta/models/'+(s.model||DEFAULT_MODEL)+':generateContent';
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':s.key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.3,maxOutputTokens:800}})});
   if(!r.ok) throw new Error('gemini '+r.status);
   const j=await r.json();
   return (j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(p=>p.text).join('')||null;
