@@ -1679,7 +1679,8 @@ function fld(path,label,opts){
   const id='f_'+path.replace(/\./g,'_');
   if(type==='textarea') return '<div class="field"'+cls+'><label for="'+id+'">'+esc(label)+'</label><textarea id="'+id+'" data-bind="'+path+'" rows="'+(opts.rows||3)+'" placeholder="'+esc(opts.ph||'')+'">'+esc(v||'')+'</textarea></div>';
   if(type==='select') return '<div class="field"'+cls+'><label for="'+id+'">'+esc(label)+'</label><select id="'+id+'" data-bind="'+path+'">'+opts.options.map(o=>'<option value="'+esc(o[0])+'"'+(String(v)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></div>';
-  return '<div class="field"'+cls+'><label for="'+id+'">'+esc(label)+'</label><input id="'+id+'" data-bind="'+path+'" type="'+type+'"'+(opts.step?' step="'+opts.step+'"':'')+' value="'+esc(v==null?'':v)+'" placeholder="'+esc(opts.ph||'')+'"></div>';
+  const ltr=opts.ltr?' dir="ltr" style="text-align:end"':'';
+  return '<div class="field"'+cls+'><label for="'+id+'">'+esc(label)+'</label><input id="'+id+'" data-bind="'+path+'" type="'+type+'"'+ltr+(opts.step?' step="'+opts.step+'"':'')+' value="'+esc(v==null?'':v)+'" placeholder="'+esc(opts.ph||'')+'"></div>';
 }
 const UNIT_OPTS=[['u',t('unit.piece')],['m2',t('unit.m2')],['ml',t('unit.ml')],['hour',t('unit.hour')],['day',t('unit.day')],['kg',t('unit.kg')],['lot',t('unit.lot')],['forfait',t('unit.forfait')],['month',t('unit.month')]];
 const CURR_OPTS=Store.CUR.map(c=>[c[0],c[0]]);
@@ -1743,28 +1744,28 @@ function editorHTML(){
     '<div class="panel"><div class="panel-head"><span class="step">1</span><h3>'+esc(t('edit.company'))+'</h3><div class="spacer"></div><span class="muted small">'+esc(t('set.company'))+'</span></div>'+
       '<div class="panel-body grid g3">'+
         fld('company.name',t('edit.companyName'),{})+
-        fld('company.phone',t('edit.phone'),{})+
-        fld('company.email',t('edit.email'),{})+
+        fld('company.phone',t('edit.phone'),{ltr:true})+
+        fld('company.email',t('edit.email'),{ltr:true})+
         fld('company.address',t('edit.address'),{full:true})+
-        fld('company.ice','ICE',{})+fld('company.if','IF',{})+fld('company.rc','RC',{})+
-        fld('company.patente',t('edit.patente'),{})+fld('company.vatNumber',t('edit.vatNumber'),{})+fld('company.website',t('edit.website'),{})+
+        fld('company.ice','ICE',{ltr:true})+fld('company.if','IF',{ltr:true})+fld('company.rc','RC',{ltr:true})+
+        fld('company.patente',t('edit.patente'),{ltr:true})+fld('company.vatNumber',t('edit.vatNumber'),{ltr:true})+fld('company.website',t('edit.website'),{ltr:true})+
       '</div></div>'+
     '<div class="panel"><div class="panel-head"><span class="step">2</span><h3>'+esc(t('edit.client'))+'</h3><div class="spacer"></div><button class="btn btn-sm" data-act="pick-customer">'+esc(t('edit.pickCustomer'))+'</button></div>'+
       '<div class="panel-body grid g3">'+
         fld('customer.name',t('common.customer'),{})+
         fld('customer.company',t('edit.companyName'),{})+
-        fld('customer.phone',t('edit.phone'),{})+
+        fld('customer.phone',t('edit.phone'),{ltr:true})+
         fld('customer.address',t('edit.address'),{full:true})+
-        fld('customer.email',t('edit.email'),{})+
-        fld('customer.taxId',t('edit.taxId'),{})+
-        fld('customer.ice','ICE',{})+
+        fld('customer.email',t('edit.email'),{ltr:true})+
+        fld('customer.taxId',t('edit.taxId'),{ltr:true})+
+        fld('customer.ice','ICE',{ltr:true})+
       '</div></div>'+
     '<div class="panel"><div class="panel-head"><span class="step">3</span><h3>'+esc(t('edit.details'))+'</h3></div>'+
       '<div class="panel-body grid g3">'+
-        fld('number',t('common.number'),{})+
+        fld('number',t('common.number'),{ltr:true})+
         fld('issueDate',t('edit.issueDate'),{type:'date'})+
         fld('validUntil',t('edit.expiryDate'),{type:'date'})+
-        fld('customerRef',t('edit.customerRef'),{})+
+        fld('customerRef',t('edit.customerRef'),{ltr:true})+
         fld('currency',t('common.currency'),{type:'select',options:CURR_OPTS})+
         fld('lang',t('edit.documentLang'),{type:'select',options:LANG_OPTS})+
         fld('projectTitle',t('edit.projectTitle'),{full:true})+
