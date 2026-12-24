@@ -593,6 +593,8 @@ const TPL=[
   {id:'commercial',accent:'#15803d',soft:'#eef7f0',dot:'#15803d'}
 ];
 const tplById=id=>TPL.find(t=>t.id===id)||TPL[0];
+const money=(v,cur,L)=>'<bdi>'+esc(fmtMoney(v,cur,L))+'</bdi>';
+const num=(v,dec)=>'<bdi>'+esc(Store.fmtNum(v,dec))+'</bdi>';
 
 /* ---------- amount in words ---------- */
 const FR_U=['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'];
@@ -756,6 +758,7 @@ function partiesBlock(q,L){
   if(c.taxId) ids.push(I18N.tl(L,'edit.taxId')+' : '+esc(c.taxId));
   if(c.ice) ids.push('ICE : '+esc(c.ice));
   if(ids.length) lines.push(ids.join(' · '));
+  b1.setAttribute('dir','auto');
   b1.appendChild(el('div','ln',lines.join('<br>')));
   wrap.appendChild(b1);
   const b2=el('div','d-box');
@@ -766,6 +769,7 @@ function partiesBlock(q,L){
   if(q.company&&q.company.email) l2.push(esc(q.company.email));
   if(q.paymentTerms) l2.push(I18N.tl(L,'doc.payment')+' : '+esc(q.paymentTerms));
   if(q.deliveryTerms) l2.push(I18N.tl(L,'doc.delivery')+' : '+esc(q.deliveryTerms));
+  b2.setAttribute('dir','auto');
   b2.appendChild(el('div','ln',l2.join('<br>')));
   wrap.appendChild(b2);
   return wrap;
@@ -793,13 +797,13 @@ function tableEl(L,cur){
 }
 function rowEl(L,it,cur){
   const tr=el('tr');
-  tr.innerHTML='<td class="c-ref">'+esc(it.ref||'')+'</td>'+
-    '<td>'+nl2br(it.description||'')+(Number(it.vat)&&Number(it.vat)!==Number(Store.settings.defaults.vat)?'<div style="font-size:8px;color:#98a2b3">TVA '+esc(it.vat)+'%</div>':'')+'</td>'+
-    '<td class="num">'+esc(Store.fmtNum(it.qty,it.qty%1?2:0))+'</td>'+
-    '<td>'+esc(it.unit||'')+'</td>'+
-    '<td class="num">'+esc(fmtMoney(it.price,cur,L))+'</td>'+
-    '<td class="num">'+(Number(it.discount)?esc(it.discount)+'%':'—')+'</td>'+
-    '<td class="num">'+esc(fmtMoney(it._net,cur,L))+'</td>';
+  tr.innerHTML='<td class="c-ref" dir="auto">'+esc(it.ref||'')+'</td>'+
+    '<td dir="auto">'+nl2br(it.description||'')+(Number(it.vat)&&Number(it.vat)!==Number(Store.settings.defaults.vat)?'<div style="font-size:8px;color:#98a2b3">TVA '+esc(it.vat)+'%</div>':'')+'</td>'+
+    '<td class="num">'+num(it.qty,it.qty%1?2:0)+'</td>'+
+    '<td dir="auto">'+esc(it.unit||'')+'</td>'+
+    '<td class="num">'+money(it.price,cur,L)+'</td>'+
+    '<td class="num">'+(Number(it.discount)?'<bdi>'+esc(it.discount)+'%</bdi>':'—')+'</td>'+
+    '<td class="num">'+money(it._net,cur,L)+'</td>';
   return tr;
 }
 function secRow(L,name){
@@ -809,13 +813,13 @@ function secRow(L,name){
 }
 function secSubRow(L,name,amount,cur){
   const tr=el('tr','sec-sub');
-  tr.innerHTML='<td colspan="6" style="text-align:end">'+esc(name)+'</td><td class="num">'+esc(fmtMoney(amount,cur,L))+'</td>';
+  tr.innerHTML='<td colspan="6" style="text-align:end" dir="auto">'+esc(name)+'</td><td class="num">'+money(amount,cur,L)+'</td>';
   return tr;
 }
 function totalsBlock(q,L,tot){
   const cur=q.currency, wrap=el('div','d-totals');
   const t=el('table'); const rows=[];
-  const add=(l,v,cls)=>{ rows.push('<tr'+(cls?' class="'+cls+'"':'')+'><td class="l">'+esc(l)+'</td><td class="v">'+esc(v)+'</td></tr>'); };
+  const add=(l,v,cls)=>{ rows.push('<tr'+(cls?' class="'+cls+'"':'')+'><td class="l">'+esc(l)+'</td><td class="v"><bdi>'+esc(v)+'</bdi></td></tr>'); };
   add(I18N.tl(L,'doc.subtotal'),fmtMoney(tot.subtotal,cur,L));
   if(tot.discount>0) add(I18N.tl(L,'doc.globalDiscount'),'− '+fmtMoney(tot.discount,cur,L));
   if(tot.chargesTotal>0) add(I18N.tl(L,'edit.extraCharges'),fmtMoney(tot.chargesTotal,cur,L));
@@ -1236,9 +1240,13 @@ function applyDir(){
   $$('.lang-switch button').forEach(b=>b.classList.toggle('active',b.dataset.lang===l));
 }
 function setLang(l){
-  I18N.setLang(l); S().ui.lang=l; Store.save();
+  const prev=I18N.getLang();
+  I18N.setLang(l); S().ui.lang=l;
+  // the document language follows the interface language unless it was set to something else on purpose
+  if(S().settings.defaults.docLang===prev) S().settings.defaults.docLang=l;
+  if(window.Editor&&Editor.q&&Editor.q()&&Editor.q().lang===prev) Editor.q().lang=l;
+  Store.save();
   render();
-  if(window.Editor&&Editor.isDirty&&Editor.isDirty()){ /* keep state */ }
 }
 function go(hash){ location.hash=hash; }
 
@@ -1276,7 +1284,10 @@ function viewDashboard(){
     '</div></div>'+
   '</div>';
   if(st.count===0){
-    wrap.innerHTML='<div class="card"><div class="empty"><div class="big">▦</div><h3>'+esc(t('dash.emptyTitle'))+'</h3><p>'+esc(t('dash.emptyText'))+'</p><button class="btn btn-primary" data-act="new">'+esc(t('action.newQuote'))+'</button></div></div>';
+    const c=document.createElement('div');
+    c.className='card'; c.style.marginBottom='16px';
+    c.innerHTML='<div class="empty"><div class="big">▦</div><h3>'+esc(t('dash.emptyTitle'))+'</h3><p>'+esc(t('dash.emptyText'))+'</p><button class="btn btn-primary" data-act="new">'+esc(t('action.newQuote'))+'</button></div>';
+    wrap.insertBefore(c,wrap.firstChild);
   }
   return wrap;
 }
