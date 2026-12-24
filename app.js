@@ -359,7 +359,7 @@ function emptyState(){
       defaults:{lang:'fr',docLang:'fr',currency:'MAD',vat:20,template:'modern',validity:30,deposit:0,payment:'Paiement à 30 jours. Acompte de 30% à la commande, solde à la livraison.',delivery:'',notes:''},
       numbering:{quote:'DEV-{YYYY}-{0000}',invoice:'FAC-{YYYY}-{0000}'},
       brand:{color:'#1d4ed8'},
-      supabase:{url:'',key:'',syncId:''},
+      supabase:{url:'https://vnfvbsvcypfcscyckhjw.supabase.co',key:'sb_publishable_N_8j_qNWarqEJuKnqdm0rQ_VhlsfUbU',syncId:''},
       gemini:{key:'',model:'gemini-3.1-flash-lite'}
     },
     counters:{quote:1,invoice:1},
@@ -373,7 +373,13 @@ let remote=false, saveTimer=null;
 function load(){
   try{
     const raw=localStorage.getItem(KEY);
-    if(raw){ const p=JSON.parse(raw); S=Object.assign(emptyState(),p); S.settings=deepMerge(emptyState().settings,p.settings||{}); }
+    if(raw){
+      const p=JSON.parse(raw); S=Object.assign(emptyState(),p); S.settings=deepMerge(emptyState().settings,p.settings||{});
+      /* the built-in project is a default, not a lock: a device may point elsewhere */
+      const sbDef=emptyState().settings.supabase;
+      if(!S.settings.supabase.url) S.settings.supabase.url=sbDef.url;
+      if(!S.settings.supabase.key) S.settings.supabase.key=sbDef.key;
+    }
   }catch(e){ console.warn('load failed',e); }
   return S;
 }
