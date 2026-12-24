@@ -2403,6 +2403,7 @@ function boot(){
   if(Store.remoteReady&&Store.remoteReady()){
     Store.pullRemote().then(row=>{
       if(row&&row.state&&(row.updated_at||'')>(S().savedAt||'')){ Store.applyRemote(row.state); UI.render(); }
+      else if(location.hash.indexOf('settings')>=0) UI.render();   /* refresh the connected pill */
     });
   }
 }
