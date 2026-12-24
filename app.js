@@ -1167,6 +1167,1174 @@ function missing(q){
   if(!c.name) out.push({field:'customer.name',msg:{fr:'Nom du client manquant',ar:'اسم الزبون ناقص',en:'Customer name missing'}});
   if(!c.phone&&!c.email) out.push({field:'customer.phone',msg:{fr:'Aucun contact du client',ar:'لا يوجد اتصال للزبون',en:'No customer contact'}});
   if(!q.validUntil) out.push({field:'validUntil',msg:{fr:'Date de validité manquante',ar:'تاريخ الصلاحية ناقص',en:'Validity date missing'}});
+(function(){
+const D = {
+'brand.tag':['Devis professionnels','عروض أسعار احترافية','Professional quotes'],
+'nav.dashboard':['Tableau de bord','لوحة القيادة','Dashboard'],
+'nav.dashboard.short':['Bord','الرئيسية','Home'],
+'nav.quotes':['Devis','عروض الأسعار','Quotes'],
+'nav.quotes.short':['Devis','عروض','Quotes'],
+'nav.customers':['Clients','الزبناء','Customers'],
+'nav.customers.short':['Clients','زبناء','Clients'],
+'nav.products':['Produits & services','المنتجات و الخدمات','Products & services'],
+'nav.products.short':['Articles','منتجات','Items'],
+'nav.templates':['Modèles','القوالب','Templates'],
+'nav.settings':['Paramètres','الإعدادات','Settings'],
+'nav.settings.short':['Réglages','إعدادات','Setup'],
+'action.newQuote':['Nouveau devis','عرض سعر جديد','New quote'],
+'action.backup':['Sauvegarde','نسخة احتياطية','Backup'],
+'action.save':['Enregistrer','حفظ','Save'],
+'action.saved':['Enregistré','تم الحفظ','Saved'],
+'action.cancel':['Annuler','إلغاء','Cancel'],
+'action.delete':['Supprimer','حذف','Delete'],
+'action.edit':['Modifier','تعديل','Edit'],
+'action.close':['Fermer','إغلاق','Close'],
+'action.duplicate':['Dupliquer','نسخ','Duplicate'],
+'action.archive':['Archiver','أرشفة','Archive'],
+'action.unarchive':['Désarchiver','إلغاء الأرشفة','Unarchive'],
+'action.preview':['Aperçu','معاينة','Preview'],
+'action.download':['Télécharger le PDF','تحميل PDF','Download PDF'],
+'action.print':['Imprimer','طباعة','Print'],
+'action.share':['Partager','مشاركة','Share'],
+'action.email':['Envoyer par e-mail','إرسال بالبريد','Send by email'],
+'action.whatsapp':['WhatsApp','واتساب','WhatsApp'],
+'action.invoice':['Convertir en facture','تحويل إلى فاتورة','Convert to invoice'],
+'action.addLine':['+ Ligne','+ سطر','+ Line'],
+'action.addSection':['+ Section','+ قسم','+ Section'],
+'action.addCharge':['+ Frais','+ مصاريف','+ Charge'],
+'action.choose':['Choisir','اختيار','Choose'],
+'action.apply':['Appliquer','تطبيق','Apply'],
+'action.reset':['Réinitialiser','إعادة تعيين','Reset'],
+'action.import':['Importer','استيراد','Import'],
+'action.export':['Exporter','تصدير','Export'],
+'action.generate':['Générer','توليد','Generate'],
+'action.insert':['Insérer','إدراج','Insert'],
+'action.see':['Voir','عرض','View'],
+'action.back':['Retour','رجوع','Back'],
+'action.confirm':['Confirmer','تأكيد','Confirm'],
+'action.open':['Ouvrir','فتح','Open'],
+'common.search':['Rechercher…','بحث…','Search…'],
+'common.all':['Tous','الكل','All'],
+'common.none':['Aucun','لا شيء','None'],
+'common.total':['Total','المجموع','Total'],
+'common.status':['Statut','الحالة','Status'],
+'common.customer':['Client','الزبون','Customer'],
+'common.date':['Date','التاريخ','Date'],
+'common.amount':['Montant','المبلغ','Amount'],
+'common.number':['Numéro','الرقم','Number'],
+'common.actions':['Actions','إجراءات','Actions'],
+'common.optional':['facultatif','اختياري','optional'],
+'common.required':['obligatoire','إلزامي','required'],
+'common.yes':['Oui','نعم','Yes'],
+'common.no':['Non','لا','No'],
+'common.loading':['Chargement…','جار التحميل…','Loading…'],
+'common.empty':['Rien pour le moment','لا شيء حاليا','Nothing yet'],
+'common.today':['Aujourd\'hui','اليوم','Today'],
+'common.currency':['Devise','العملة','Currency'],
+'common.language':['Langue','اللغة','Language'],
+'common.section':['Section','القسم','Section'],
+'common.description':['Désignation','البيان','Description'],
+'common.qty':['Qté','الكمية','Qty'],
+'common.unit':['Unité','الوحدة','Unit'],
+'common.price':['P.U. HT','الثمن الفردي','Unit price'],
+'common.discount':['Remise %','التخفيض %','Disc. %'],
+'common.vat':['TVA %','الضريبة %','VAT %'],
+'common.lineTotal':['Total HT','المجموع','Line total'],
+'common.ref':['Réf.','المرجع','Ref.'],
+'status.draft':['Brouillon','مسودة','Draft'],
+'status.sent':['Envoyé','مُرسل','Sent'],
+'status.accepted':['Accepté','مقبول','Accepted'],
+'status.rejected':['Refusé','مرفوض','Rejected'],
+'status.expired':['Expiré','منتهي','Expired'],
+'status.archived':['Archivé','مؤرشف','Archived'],
+'dash.title':['Tableau de bord','لوحة القيادة','Dashboard'],
+'dash.totalQuotes':['Devis au total','مجموع العروض','Total quotes'],
+'dash.totalValue':['Valeur totale','القيمة الإجمالية','Total value'],
+'dash.acceptedValue':['Valeur acceptée','القيمة المقبولة','Accepted value'],
+'dash.conversion':['Taux d\'acceptation','نسبة القبول','Acceptance rate'],
+'dash.monthly':['6 derniers mois','آخر 6 أشهر','Last 6 months'],
+'dash.recent':['Activité récente','النشاط الأخير','Recent activity'],
+'dash.byStatus':['Par statut','حسب الحالة','By status'],
+'dash.emptyTitle':['Votre premier devis','أول عرض سعر لك','Your first quote'],
+'dash.emptyText':['Créez un devis en 2 minutes, choisissez un modèle et envoyez-le au client.','أنشئ عرض سعر في دقيقتين، اختر قالبا و أرسله للزبون.','Create a quote in 2 minutes, pick a template and send it.'],
+'dash.expiring':['Expire bientôt','ينتهي قريبا','Expiring soon'],
+'quotes.title':['Devis','عروض الأسعار','Quotes'],
+'quotes.emptyTitle':['Aucun devis','لا يوجد عرض سعر','No quotes'],
+'quotes.emptyText':['Créez votre premier devis.','أنشئ أول عرض سعر.','Create your first quote.'],
+'quotes.searchPh':['N° devis, client, projet…','رقم العرض، الزبون، المشروع…','Quote no., customer, project…'],
+'quotes.filterStatus':['Statut','الحالة','Status'],
+'quotes.filterCustomer':['Client','الزبون','Customer'],
+'quotes.filterFrom':['Du','من','From'],
+'quotes.filterTo':['Au','إلى','To'],
+'quotes.sortBy':['Trier','ترتيب','Sort'],
+'quotes.sortDate':['Date (récent)','التاريخ (الأحدث)','Date (newest)'],
+'quotes.sortAmount':['Montant (élevé)','المبلغ (الأعلى)','Amount (high)'],
+'quotes.sortCustomer':['Client (A-Z)','الزبون (أ-ي)','Customer (A-Z)'],
+'quotes.showArchived':['Voir les archivés','عرض المؤرشف','Show archived'],
+'quotes.deleteConfirm':['Supprimer définitivement ce devis ?','حذف هذا العرض نهائيا؟','Delete this quote permanently?'],
+'quotes.invoices':['Factures','الفواتير','Invoices'],
+'quotes.devis':['Devis','عروض الأسعار','Quotes'],
+'cust.title':['Clients','الزبناء','Customers'],
+'cust.emptyTitle':['Aucun client','لا يوجد زبون','No customers'],
+'cust.emptyText':['Ajoutez un client, ou créez un devis : le client sera enregistré automatiquement.','أضف زبونا، أو أنشئ عرض سعر: سيتم حفظ الزبون تلقائيا.','Add a customer, or create a quote: the customer is saved automatically.'],
+'cust.add':['+ Nouveau client','+ زبون جديد','+ New customer'],
+'cust.edit':['Modifier le client','تعديل الزبون','Edit customer'],
+'cust.history':['Historique','السجل','History'],
+'cust.quotesCount':['Devis','عروض','Quotes'],
+'cust.value':['Volume','الحجم','Volume'],
+'prod.title':['Produits & services','المنتجات و الخدمات','Products & services'],
+'prod.emptyTitle':['Aucun article','لا توجد مادة','No items'],
+'prod.emptyText':['Enregistrez vos produits et services pour les insérer en un clic dans un devis.','سجل منتجاتك و خدماتك لإدراجها بنقرة واحدة في العرض.','Save your products and services to insert them in one click.'],
+'prod.add':['+ Nouvel article','+ مادة جديدة','+ New item'],
+'prod.edit':['Modifier l\'article','تعديل المادة','Edit item'],
+'prod.category':['Catégorie','الفئة','Category'],
+'prod.type':['Type','النوع','Type'],
+'prod.product':['Produit','منتج','Product'],
+'prod.service':['Service','خدمة','Service'],
+'prod.insert':['Insérer dans le devis','إدراج في العرض','Insert into quote'],
+'prod.useCount':['Utilisé','مستعمل','Used'],
+'edit.new':['Nouveau devis','عرض سعر جديد','New quote'],
+'edit.edit':['Modifier le devis','تعديل العرض','Edit quote'],
+'edit.company':['Votre entreprise','مقاولتك','Your company'],
+'edit.client':['Client','الزبون','Customer'],
+'edit.details':['Informations du devis','معلومات العرض','Quote details'],
+'edit.items':['Lignes du devis','سطور العرض','Quote lines'],
+'edit.template':['Modèle','القالب','Template'],
+'edit.totals':['Totaux','المجاميع','Totals'],
+'edit.notes':['Notes & conditions','ملاحظات و شروط','Notes & terms'],
+'edit.ai':['Assistant','المساعد','Assistant'],
+'edit.pickCustomer':['Choisir un client','اختيار زبون','Pick a customer'],
+'edit.pickProduct':['Ajouter depuis mes articles','إضافة من موادّي','Add from my items'],
+'edit.validity':['Validité','مدة الصلاحية','Validity'],
+'edit.issueDate':['Date d\'émission','تاريخ الإصدار','Issue date'],
+'edit.expiryDate':['Date d\'expiration','تاريخ الانتهاء','Expiry date'],
+'edit.customerRef':['Réf. client','مرجع الزبون','Customer ref.'],
+'edit.projectTitle':['Titre du projet','عنوان المشروع','Project title'],
+'edit.projectDesc':['Description du projet','وصف المشروع','Project description'],
+'edit.paymentTerms':['Conditions de paiement','شروط الدفع','Payment terms'],
+'edit.deliveryTerms':['Conditions de livraison','شروط التسليم','Delivery terms'],
+'edit.deposit':['Acompte (%)','التسبيق (%)','Deposit (%)'],
+'edit.extraCharges':['Frais supplémentaires','مصاريف إضافية','Extra charges'],
+'edit.globalDiscount':['Remise globale','تخفيض عام','Global discount'],
+'edit.notesPh':['Conditions particulières, exclusions…','شروط خاصة، استثناءات…','Special conditions, exclusions…'],
+'edit.subtotalHT':['Sous-total HT','المجموع قبل الضريبة','Subtotal ex. tax'],
+'edit.vatTotal':['TVA','الضريبة','VAT'],
+'edit.totalTTC':['Total TTC','المجموع مع الضريبة','Total incl. tax'],
+'edit.depositAmount':['Acompte','التسبيق','Deposit'],
+'edit.balance':['Solde à payer','الباقي','Balance'],
+'edit.saveFirst':['Enregistrez le devis avant cette action.','احفظ العرض قبل هذا الإجراء.','Save the quote before this action.'],
+'edit.documentLang':['Langue du document','لغة الوثيقة','Document language'],
+'edit.untitled':['Devis sans titre','عرض بدون عنوان','Untitled quote'],
+'edit.unsaved':['Modifications non enregistrées','تغييرات غير محفوظة','Unsaved changes'],
+'edit.deleteLine':['Supprimer la ligne','حذف السطر','Delete line'],
+'edit.moveUp':['Monter','رفع','Move up'],
+'edit.moveDown':['Descendre','إنزال','Move down'],
+'edit.sectionName':['Nom de la section','اسم القسم','Section name'],
+'edit.chargeLabel':['Libellé','التسمية','Label'],
+'edit.amount':['Montant','المبلغ','Amount'],
+'edit.logo':['Logo','الشعار','Logo'],
+'edit.logoUpload':['Changer le logo','تغيير الشعار','Change logo'],
+'edit.brandColor':['Couleur de marque','لون العلامة','Brand colour'],
+'edit.companyName':['Raison sociale','اسم الشركة','Company name'],
+'edit.address':['Adresse','العنوان','Address'],
+'edit.phone':['Téléphone','الهاتف','Phone'],
+'edit.email':['E-mail','البريد الإلكتروني','Email'],
+'edit.website':['Site web','الموقع','Website'],
+'edit.ice':['ICE','ICE','ICE'],
+'edit.if':['IF','IF','IF'],
+'edit.rc':['RC','RC','RC'],
+'edit.patente':['Patente','الضريبة المهنية','Patente'],
+'edit.vatNumber':['N° TVA','رقم الضريبة','VAT number'],
+'edit.siren':['SIREN / SIRET','SIREN / SIRET','SIREN / SIRET'],
+'edit.bank':['Coordonnées bancaires','المعلومات البنكية','Bank details'],
+'edit.taxId':['Identifiant fiscal','المعرف الضريبي','Tax ID'],
+'edit.taxExempt':['Exonéré de TVA','معفى من الضريبة','VAT exempt'],
+'tpl.title':['Modèles de devis','قوالب عروض الأسعار','Quote templates'],
+'tpl.choose':['Choisir ce modèle','اختيار هذا القالب','Use this template'],
+'tpl.preview':['Aperçu en direct','معاينة مباشرة','Live preview'],
+'tpl.selected':['Modèle actif','القالب المستعمل','Active template'],
+'tpl.hint':['Cliquez un modèle : l\'aperçu utilise les données de votre devis.','انقر على قالب: المعاينة تستعمل بيانات عرضك.','Click a template: the preview uses your quote data.'],
+'set.title':['Paramètres','الإعدادات','Settings'],
+'set.company':['Identité de l\'entreprise','هوية الشركة','Company identity'],
+'set.defaults':['Valeurs par défaut','القيم الافتراضية','Defaults'],
+'set.numbering':['Numérotation','الترقيم','Numbering'],
+'set.data':['Données','البيانات','Data'],
+'set.sync':['Compte & synchronisation','الحساب و المزامنة','Account & sync'],
+'set.ai':['Assistant IA','المساعد الذكي','AI assistant'],
+'set.defaultVat':['TVA par défaut','الضريبة الافتراضية','Default VAT rate'],
+'set.defaultCurrency':['Devise par défaut','العملة الافتراضية','Default currency'],
+'set.defaultLang':['Langue de l\'interface','لغة الواجهة','Interface language'],
+'set.defaultDocLang':['Langue des documents','لغة الوثائق','Document language'],
+'set.defaultTemplate':['Modèle par défaut','القالب الافتراضي','Default template'],
+'set.numberFormat':['Format du numéro','صيغة الرقم','Number format'],
+'set.numberHint':['Jetons : {YYYY} {YY} {MM} {0000}','الرموز: {YYYY} {YY} {MM} {0000}','Tokens: {YYYY} {YY} {MM} {0000}'],
+'set.exportJson':['Exporter une sauvegarde','تصدير نسخة احتياطية','Export a backup'],
+'set.importJson':['Restaurer une sauvegarde','استعادة نسخة','Restore a backup'],
+'set.resetAll':['Effacer toutes les données','حذف جميع البيانات','Erase all data'],
+'set.resetConfirm':['Effacer tous les devis, clients et articles de cet appareil ?','حذف جميع العروض و الزبناء و المواد من هذا الجهاز؟','Erase every quote, customer and item on this device?'],
+'set.saved':['Paramètres enregistrés','تم حفظ الإعدادات','Settings saved'],
+'set.storage':['Stockage local','التخزين المحلي','Local storage'],
+'set.storageText':['Vos données sont enregistrées sur cet appareil. Exportez une sauvegarde régulièrement.','بياناتك محفوظة على هذا الجهاز. صدّر نسخة احتياطية بانتظام.','Your data is stored on this device. Export a backup regularly.'],
+'set.supabase':['Base de données hébergée (Supabase)','قاعدة بيانات مستضافة (Supabase)','Hosted database (Supabase)'],
+'set.supabaseText':['L\'application fonctionne déjà en local. Pour synchroniser entre appareils, un projet Supabase gratuit suffit : URL du projet + clé anon, collées ici.','التطبيق يشتغل محليا. للمزامنة بين الأجهزة يكفي مشروع Supabase مجاني: رابط المشروع و مفتاح anon، تلصقهما هنا.','The app already works locally. To sync across devices, a free Supabase project is enough: project URL + anon key pasted here.'],
+'set.supabaseUrl':['URL du projet','رابط المشروع','Project URL'],
+'set.supabaseKey':['Clé anon','مفتاح anon','Anon key'],
+'set.supabaseConnect':['Connecter','ربط','Connect'],
+
+'set.syncId':['Identifiant de synchronisation','معرف المزامنة','Sync ID'],
+'set.syncIdHint':['Cet identifiant protège vos données: la base n\'accepte que la ligne qui lui correspond. Collez le même identifiant sur vos autres appareils pour retrouver vos devis.','هذا المعرف يحمي بياناتك: قاعدة البيانات لا تقبل إلا السطر المطابق له. الصقه في أجهزتك الأخرى لتجد عروضك.','This ID protects your data: the database only accepts the row that matches it. Paste the same ID on your other devices to get your quotes back.'],
+'set.newSyncId':['Nouvel identifiant','معرف جديد','New ID'],
+'set.newSyncIdAsk':['Générer un nouvel identifiant ? Les appareils qui gardent l\'ancien ne verront plus ces données.','توليد معرف جديد؟ الأجهزة التي تحتفظ بالقديم لن ترى هذه البيانات.','Generate a new ID? Devices keeping the old one will no longer see this data.'],
+'set.newSyncIdDone':['Nouvel identifiant créé','تم إنشاء معرف جديد','New ID created'],
+'set.syncNow':['Synchroniser','مزامنة','Sync now'],
+'set.syncDone':['Synchronisé','تمت المزامنة','Synced'],'set.supabaseConnected':['Connecté','مربوط','Connected'],
+'set.geminiKey':['Clé API Gemini','مفتاح Gemini','Gemini API key'],
+'set.geminiHint':['Sans clé, l\'assistant utilise le moteur local (gratuit, hors ligne). Avec une clé, il passe au modèle Google Gemini. La clé reste sur cet appareil.','بلا مفتاح، المساعد يستعمل المحرك المحلي (مجاني). مع مفتاح، ينتقل إلى نموذج Google Gemini. المفتاح يبقى على هذا الجهاز.','Without a key the assistant uses the local engine (free, offline). With a key it uses Google Gemini. The key stays on this device.'],
+'ai.title':['Assistant devis','مساعد العرض','Quote assistant'],
+'ai.desc':['Génère des lignes, améliore le libellé, traduit, vérifie les informations manquantes. Aucun prix n\'est inventé.','يولّد السطور، يحسّن الصياغة، يترجم، و يكشف المعلومات الناقصة. لا يختلق أي ثمن.','Generates lines, improves wording, translates, flags missing information. It never invents a price.'],
+'ai.modeLocal':['Moteur local (gratuit)','المحرك المحلي (مجاني)','Local engine (free)'],
+'ai.modeGemini':['Gemini','Gemini','Gemini'],
+'ai.fromText':['Décrire les travaux','وصف الأشغال','Describe the work'],
+'ai.fromTextPh':['Ex : fourniture et pose de 12 m² de carrelage, 3 portes à peindre, main d\'œuvre 2 jours…','مثال: توريد و تركيب 12 م² زليج، صباغة 3 أبواب، يد عاملة يومين…','e.g. supply and fit 12 m² of tiles, paint 3 doors, 2 days labour…'],
+'ai.analyze':['Analyser','تحليل','Analyse'],
+'ai.improve':['Améliorer le libellé','تحسين الصياغة','Improve wording'],
+'ai.translate':['Traduire','ترجمة','Translate'],
+'ai.missing':['Informations manquantes','معلومات ناقصة','Missing information'],
+'ai.structure':['Suggérer une structure','اقتراح هيكلة','Suggest a structure'],
+'ai.noMissing':['Tout est complet.','كل شيء مكتمل.','Everything is complete.'],
+'ai.applyLines':['Ajouter ces lignes','إضافة هذه السطور','Add these lines'],
+'ai.pricesNote':['Les prix restent vides : vous les saisissez.','الأسعار تبقى فارغة: أنت تدخلها.','Prices stay empty: you fill them in.'],
+'ai.analysis':['Lignes détectées','السطور المكتشفة','Detected lines'],
+'ai.noLines':['Aucune ligne reconnue. Ajoutez une quantité et un mot-clé de métier.','لم يتم التعرف على أي سطر. أضف كمية و كلمة مهنية.','No line recognised. Add a quantity and a trade keyword.'],
+'ai.improved':['Libellé proposé','الصياغة المقترحة','Proposed wording'],
+'ai.translated':['Traduction proposée','الترجمة المقترحة','Proposed translation'],
+'ai.structureText':['Structure suggérée','الهيكلة المقترحة','Suggested structure'],
+'ai.needQuote':['Créez d\'abord un devis.','أنشئ عرضا أولا.','Create a quote first.'],
+'ai.localNote':['Moteur local : glossaire métier + règles. Gratuit et hors ligne.','المحرك المحلي: معجم مهني + قواعد. مجاني و بلا إنترنت.','Local engine: trade glossary + rules. Free and offline.'],
+'ai.error':['L\'assistant n\'a pas pu répondre.','لم يستطع المساعد الإجابة.','The assistant could not answer.'],
+'pdf.generating':['Génération du PDF…','جار توليد PDF…','Generating PDF…'],
+'pdf.done':['PDF téléchargé','تم تحميل PDF','PDF downloaded'],
+'pdf.error':['Le PDF n\'a pas pu être généré. Utilisez Imprimer → Enregistrer en PDF.','تعذر توليد PDF. استعمل طباعة ← حفظ كـ PDF.','PDF could not be generated. Use Print → Save as PDF.'],
+'share.copied':['Texte copié','تم نسخ النص','Text copied'],
+'share.copiedLink':['Lien copié','تم نسخ الرابط','Link copied'],
+'share.emailSubject':['Devis {n}','عرض سعر {n}','Quote {n}'],
+'share.emailBody':['Bonjour,\n\nVeuillez trouver ci-joint notre devis {n} du {d} d\'un montant de {t}.\n\nCordialement,\n{c}','مرحبا،\n\nتجدون رفقته عرض السعر {n} بتاريخ {d} بمبلغ {t}.\n\nتحياتنا،\n{c}','Hello,\n\nPlease find attached our quote {n} dated {d} for {t}.\n\nBest regards,\n{c}'],
+'toast.quoteSaved':['Devis enregistré','تم حفظ العرض','Quote saved'],
+'toast.quoteDeleted':['Devis supprimé','تم حذف العرض','Quote deleted'],
+'toast.duplicated':['Devis dupliqué','تم نسخ العرض','Quote duplicated'],
+'toast.statusChanged':['Statut mis à jour','تم تحديث الحالة','Status updated'],
+'toast.invoiceCreated':['Facture créée','تم إنشاء الفاتورة','Invoice created'],
+'toast.customerSaved':['Client enregistré','تم حفظ الزبون','Customer saved'],
+'toast.productSaved':['Article enregistré','تم حفظ المادة','Item saved'],
+'toast.deleted':['Supprimé','تم الحذف','Deleted'],
+'toast.imported':['Sauvegarde restaurée','تم استرجاع النسخة','Backup restored'],
+'toast.importError':['Fichier de sauvegarde invalide','ملف النسخة غير صالح','Invalid backup file'],
+'toast.noPrice':['Ajoutez au moins une ligne avec un prix.','أضف على الأقل سطرا بثمن.','Add at least one line with a price.'],
+'val.required':['Ce champ est obligatoire','هذا الحقل إلزامي','This field is required'],
+'val.amount':['Montant invalide','مبلغ غير صالح','Invalid amount'],
+'doc.quote':['DEVIS','عرض سعر','QUOTATION'],
+'doc.invoice':['FACTURE','فاتورة','INVOICE'],
+'doc.no':['N°','رقم','No.'],
+'doc.date':['Date','التاريخ','Date'],
+'doc.validUntil':['Valable jusqu\'au','صالح حتى','Valid until'],
+'doc.client':['Client','الزبون','Customer'],
+'doc.billTo':['Adressé à','موجه إلى','Bill to'],
+'doc.from':['Émetteur','المُصدر','From'],
+'doc.project':['Objet','الموضوع','Subject'],
+'doc.ref':['Réf.','المرجع','Ref.'],
+'doc.designation':['Désignation','البيان','Description'],
+'doc.qty':['Qté','الكمية','Qty'],
+'doc.unit':['U.','و.','Unit'],
+'doc.unitPrice':['P.U. HT','الثمن','Unit price'],
+'doc.disc':['Rem.','تخفيض','Disc.'],
+'doc.vat':['TVA','ض.ق.م','VAT'],
+'doc.totalHT':['Total HT','المجموع د.ض','Total ex. tax'],
+'doc.subtotal':['Sous-total HT','المجموع قبل الضريبة','Subtotal ex. tax'],
+'doc.globalDiscount':['Remise','التخفيض','Discount'],
+'doc.taxable':['Base imposable','الأساس الخاضع','Taxable amount'],
+'doc.vatLine':['TVA {r}%','الضريبة {r}%','VAT {r}%'],
+'doc.vatTotal':['Total TVA','مجموع الضريبة','Total VAT'],
+'doc.totalTTC':['TOTAL TTC','المجموع مع الضريبة','TOTAL incl. tax'],
+'doc.deposit':['Acompte à la commande','التسبيق عند الطلب','Deposit on order'],
+'doc.balance':['Solde à payer','الباقي للدفع','Balance due'],
+'doc.words':['Arrêtée la présente {d} à la somme de : {w}','أُوقفت هذه الوثيقة على مبلغ: {w}','This quotation is established for the amount of: {w}'],
+'doc.payment':['Conditions de paiement','شروط الدفع','Payment terms'],
+'doc.delivery':['Délai d\'exécution','مدة التنفيذ','Delivery time'],
+'doc.validity':['Validité','الصلاحية','Validity'],
+'doc.notes':['Notes','ملاحظات','Notes'],
+'doc.exclusions':['Exclusions','استثناءات','Exclusions'],
+'doc.bank':['Coordonnées bancaires','المعلومات البنكية','Bank details'],
+'doc.legal':['Mentions légales','معلومات قانونية','Legal mentions'],
+'doc.signClient':['Bon pour accord — signature du client','موافقة الزبون — التوقيع','Approved — customer signature'],
+'doc.signCompany':['Cachet et signature','الخاتم و التوقيع','Stamp and signature'],
+'doc.stamp':['Cachet','خاتم','Stamp'],
+'doc.page':['Page {p} / {t}','الصفحة {p} / {t}','Page {p} of {t}'],
+'doc.continued':['Suite du devis','تابع العرض','Quote continued'],
+'doc.conditions':['Conditions','الشروط','Terms'],
+'doc.days':['{n} jours','{n} يوما','{n} days'],
+'doc.tpl.modern':['Moderne Corporate','عصري مؤسسي','Modern Corporate'],
+'doc.tpl.minimal':['Minimaliste','بسيط أنيق','Minimalist Business'],
+'doc.tpl.luxury':['Premium Luxe','راقٍ فاخر','Premium Luxury'],
+'doc.tpl.btp':['Construction & BTP','البناء و الأشغال','Construction & BTP'],
+'doc.tpl.industrial':['Maintenance industrielle','الصيانة الصناعية','Industrial Maintenance'],
+'doc.tpl.electric':['Électricité','الكهرباء','Electrical Services'],
+'doc.tpl.plumbing':['Plomberie','السباكة','Plumbing Services'],
+'doc.tpl.it':['IT & Technologie','تكنولوجيا المعلومات','IT & Technology'],
+'doc.tpl.freelance':['Freelance & Conseil','مستقل و استشارات','Freelancers & Consulting'],
+'doc.tpl.commercial':['Commercial général','تجاري عام','General Commercial'],
+'terms.payment.default':['Acompte de 30 % à la commande, solde à la livraison.','تسبيق 30% عند الطلب، الباقي عند التسليم.','30% deposit on order, balance on delivery.'],
+'terms.delivery.default':['Délai à convenir','المدة تحدد بالاتفاق','Lead time to be agreed'],
+'unit.piece':['u','وحدة','pc'],
+'unit.m2':['m²','م²','m²'],
+'unit.ml':['ml','م.ط','lm'],
+'unit.hour':['h','ساعة','h'],
+'unit.day':['j','يوم','day'],
+'unit.kg':['kg','كغ','kg'],
+'unit.lot':['lot','حصة','lot'],
+'unit.forfait':['forfait','مبلغ جزافي','flat'],
+'unit.month':['mois','شهر','month']
+};
+const LANGS=['fr','ar','en'];
+let cur='fr';
+function setLang(l){ if(LANGS.includes(l)) cur=l; }
+function getLang(){ return cur; }
+function t(key, params){
+  const e=D[key]; let s = e ? (e[LANGS.indexOf(cur)]||e[0]) : key;
+  if(params) for(const k in params) s=s.split('{'+k+'}').join(params[k]);
+  return s;
+}
+function tl(lang, key, params){
+  const e=D[key]; let s = e ? (e[LANGS.indexOf(lang)]||e[0]) : key;
+  if(params) for(const k in params) s=s.split('{'+k+'}').join(params[k]);
+  return s;
+}
+window.I18N={t,tl,setLang,getLang,LANGS,D};
+})();
+/* store — state, persistence, calculations */
+(function(){
+const KEY='prodevis.v1';
+const CUR=[['MAD','MAD','د.م.'],['EUR','EUR','€'],['USD','USD','$'],['GBP','GBP','£']];
+const uid=()=> 'id'+Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
+const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const addDays=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);};
+const round2=n=>Math.round((Number(n)||0)*100)/100;
+
+function emptyState(){
+  return {
+    v:1,
+    settings:{
+      company:{name:'',logo:'',address:'',city:'',phone:'',email:'',website:'',ice:'',if:'',rc:'',patente:'',vatNumber:'',siren:'',bank:'',capital:''},
+      defaults:{lang:'fr',docLang:'fr',currency:'MAD',vat:20,template:'modern',validity:30,deposit:0,payment:'Paiement à 30 jours. Acompte de 30% à la commande, solde à la livraison.',delivery:'',notes:''},
+      numbering:{quote:'DEV-{YYYY}-{0000}',invoice:'FAC-{YYYY}-{0000}'},
+      brand:{color:'#1d4ed8'},
+      supabase:{url:'https://vnfvbsvcypfcscyckhjw.supabase.co',key:'sb_publishable_N_8j_qNWarqEJuKnqdm0rQ_VhlsfUbU',syncId:''},
+      gemini:{key:'',model:'gemini-3.1-flash-lite'}
+    },
+    counters:{quote:1,invoice:1},
+    customers:[], products:[], quotes:[], activity:[],
+    ui:{lang:'fr'}
+  };
+}
+let S=emptyState();
+let remote=false, saveTimer=null;
+
+function load(){
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw){
+      const p=JSON.parse(raw); S=Object.assign(emptyState(),p); S.settings=deepMerge(emptyState().settings,p.settings||{});
+      /* the built-in project is a default, not a lock: a device may point elsewhere */
+      const sbDef=emptyState().settings.supabase;
+      if(!S.settings.supabase.url) S.settings.supabase.url=sbDef.url;
+      if(!S.settings.supabase.key) S.settings.supabase.key=sbDef.key;
+    }
+  }catch(e){ console.warn('load failed',e); }
+  return S;
+}
+function deepMerge(base,extra){
+  const out=Object.assign({},base);
+  for(const k in extra){ if(extra[k]&&typeof extra[k]==='object'&&!Array.isArray(extra[k])) out[k]=deepMerge(base[k]||{},extra[k]); else if(extra[k]!==undefined) out[k]=extra[k]; }
+  return out;
+}
+function persist(){
+  S.savedAt=new Date().toISOString();
+  try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){ console.warn('save failed',e); }
+  if(remoteReady()) pushRemote();
+}
+function save(){ clearTimeout(saveTimer); saveTimer=setTimeout(persist,150); }
+function saveNow(){ clearTimeout(saveTimer); persist(); }
+
+/* ---- optional Supabase sync (PostgREST, one state row per sync id) ----
+   The publishable/anon key is public by design; row-level security on app_state only
+   lets a request touch the row whose id equals its x-sync-key header. So the sync id
+   (kept in this device's local settings) is what actually protects the data. */
+function newSyncId(){
+  const b=new Uint8Array(16);
+  (window.crypto&&crypto.getRandomValues)?crypto.getRandomValues(b):b.forEach((_,i)=>b[i]=Math.floor(Math.random()*256));
+  return Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function remoteReady(){ const sb=S.settings.supabase; return !!(sb.url&&sb.key&&sb.syncId); }
+function sbHeaders(extra){
+  const sb=S.settings.supabase;
+  return Object.assign({'apikey':sb.key,'Authorization':'Bearer '+sb.key,'x-sync-key':sb.syncId},extra||{});
+}
+async function pushRemote(){
+  if(!remoteReady()) return false;
+  const u=S.settings.supabase.url.replace(/\/$/,'');
+  try{
+    const r=await fetch(u+'/rest/v1/app_state',{method:'POST',headers:sbHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:S.settings.supabase.syncId,state:S,updated_at:new Date().toISOString()})});
+    remote=r.ok; return r.ok;
+  }catch(e){ remote=false; return false; }
+}
+async function pullRemote(){
+  if(!remoteReady()) return null;
+  const sb=S.settings.supabase, u=sb.url.replace(/\/$/,'');
+  try{
+    const r=await fetch(u+'/rest/v1/app_state?id=eq.'+encodeURIComponent(sb.syncId)+'&select=state,updated_at',{headers:sbHeaders()});
+    if(!r.ok) return null;
+    const j=await r.json();
+    if(Array.isArray(j)&&j[0]&&j[0].state){ remote=true; return j[0]; }
+    remote=true; return null;
+  }catch(e){ remote=false; return null; }
+}
+function applyRemote(remoteState){
+  if(!remoteState||typeof remoteState!=='object') return false;
+  const cur=S;
+  const settings=deepMerge(emptyState().settings,remoteState.settings||{});
+  settings.supabase=cur.settings.supabase;            /* device-local, never overwritten */
+  settings.gemini=cur.settings.gemini;
+  S=Object.assign(emptyState(),remoteState,{settings});
+  S.savedAt=remoteState.savedAt||new Date().toISOString();
+  try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){}
+  return true;
+}
+function isRemote(){ return remote; }
+
+/* ---- money / dates ---- */
+function fmtMoney(n,cur,lang){
+  const c=(cur||S.settings.defaults.currency||'MAD');
+  const v=round2(n||0);
+  try{ return new Intl.NumberFormat(lang==='ar'?'ar-MA':lang==='en'?'en-GB':'fr-MA',{style:'currency',currency:c,minimumFractionDigits:2,maximumFractionDigits:2}).format(v); }
+  catch(e){ return v.toFixed(2)+' '+c; }
+}
+function fmtNum(n,dec){
+  const v=Number(n)||0;
+  return new Intl.NumberFormat('fr-FR',{minimumFractionDigits:dec===undefined?2:dec,maximumFractionDigits:dec===undefined?2:dec}).format(v);
+}
+function fmtDate(iso,lang){
+  if(!iso) return '—';
+  const d=new Date(iso+'T12:00:00'); if(isNaN(d)) return iso;
+  const loc=lang==='ar'?'ar-MA':lang==='en'?'en-GB':'fr-FR';
+  try{ return d.toLocaleDateString(loc,{day:'2-digit',month:'short',year:'numeric'}); }catch(e){ return iso; }
+}
+function monthKey(iso){ return (iso||'').slice(0,7); }
+
+/* ---- numbering ---- */
+function nextNumber(type){
+  const tpl=(S.settings.numbering[type]||'DEV-{0000}');
+  const n=(S.counters[type]||1);
+  const d=new Date();
+  let out=tpl.replace(/\{YYYY\}/g,d.getFullYear()).replace(/\{YY\}/g,String(d.getFullYear()).slice(2)).replace(/\{MM\}/g,String(d.getMonth()+1).padStart(2,'0'));
+  out=out.replace(/\{(0+)\}/g,(m,zeros)=>String(n).padStart(zeros.length,'0'));
+  return out;
+}
+function bumpCounter(type){ S.counters[type]=(S.counters[type]||1)+1; }
+
+/* ---- calculations ---- */
+function computeTotals(q){
+  const lines=[];
+  (q.sections||[]).forEach(sec=>(sec.items||[]).forEach(it=>lines.push(it)));
+  let subtotal=0;
+  lines.forEach(it=>{
+    const qty=Number(it.qty)||0, price=Number(it.price)||0, disc=Number(it.discount)||0;
+    it._net=round2(qty*price*(1-disc/100));
+    subtotal+=it._net;
+  });
+  subtotal=round2(subtotal);
+  const gd=q.globalDiscount||{type:'percent',value:0};
+  let discount=0;
+  if(gd.type==='percent') discount=round2(subtotal*(Number(gd.value)||0)/100);
+  else discount=round2(Number(gd.value)||0);
+  discount=Math.min(discount,subtotal);
+  const ratio=subtotal>0?(subtotal-discount)/subtotal:0;
+  const charges=(q.charges||[]).filter(c=>Number(c.amount));
+  let chargesTotal=0; charges.forEach(c=>chargesTotal+=round2(Number(c.amount)||0));
+  const vatMap={};
+  const addVat=(base,rate)=>{
+    if(!rate) return;
+    vatMap[rate]=(vatMap[rate]||0)+base*rate/100;
+  };
+  lines.forEach(it=>{ addVat(it._net*ratio, Number(it.vat)||0); });
+  charges.forEach(c=>{ chargesTotal=chargesTotal; addVat(round2(Number(c.amount)||0), Number(c.vat!==undefined?c.vat:S.settings.defaults.vat)||0); });
+  const vatGroups=Object.keys(vatMap).map(r=>({rate:Number(r),base:round2((vatMap[r]/(Number(r)/100))),amount:round2(vatMap[r])})).sort((a,b)=>a.rate-b.rate);
+  const vatTotal=round2(vatGroups.reduce((s,g)=>s+g.amount,0));
+  const taxable=round2(subtotal-discount+chargesTotal);
+  const ttc=round2(taxable+vatTotal);
+  const depPct=Number(q.depositPct)||0;
+  const deposit=round2(ttc*depPct/100);
+  return {subtotal,discount,chargesTotal,taxable,vatGroups,vatTotal,ttc,deposit,balance:round2(ttc-deposit),lineCount:lines.length};
+}
+
+/* ---- status / expiry ---- */
+function effectiveStatus(q){
+  if(q.status==='archived') return 'archived';
+  if((q.status==='draft'||q.status==='sent') && q.validUntil && q.validUntil<todayISO()) return 'expired';
+  return q.status||'draft';
+}
+
+/* ---- CRUD ---- */
+function newQuote(){
+  const d=S.settings.defaults;
+  return {
+    id:uid(), type:'quote', number:'', status:'draft', lang:d.docLang||'fr', template:d.template||'modern',
+    currency:d.currency||'MAD', issueDate:todayISO(), validUntil:addDays(todayISO(),Number(d.validity)||30),
+    customerRef:'', projectTitle:'', projectDescription:'',
+    company:Object.assign({},S.settings.company),
+    customer:{name:'',company:'',address:'',phone:'',email:'',taxId:'',ice:''},
+    sections:[{id:uid(),name:'',items:[defaultItem()]}],
+    charges:[], globalDiscount:{type:'percent',value:0}, depositPct:Number(d.deposit)||0,
+    paymentTerms:defaultTerms('payment',d.docLang||'fr',d.payment), deliveryTerms:defaultTerms('delivery',d.docLang||'fr',d.delivery), notes:'', exclusions:'',
+    createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), history:[]
+  };
+}
+const LEGACY_TERMS={'payment':['Paiement à 30 jours. Acompte de 30% à la commande, solde à la livraison.'],'delivery':[]};
+function defaultTerms(kind,lang,custom){
+  const known=['fr','ar','en'].map(l=>I18N.tl(l,'terms.'+kind+'.default')).concat(LEGACY_TERMS[kind]||[]);
+  if(custom&&custom.trim()&&known.indexOf(custom.trim())<0) return custom;
+  return I18N.tl(lang||'fr','terms.'+kind+'.default');
+}
+function defaultItem(){ return {id:uid(),ref:'',description:'',qty:1,unit:'u',price:0,discount:0,vat:Number(S.settings.defaults.vat)||20}; }
+
+function logActivity(kind,text,meta){
+  S.activity.unshift({id:uid(),kind,text,meta:meta||null,at:new Date().toISOString()});
+  S.activity=S.activity.slice(0,80);
+}
+function upsertQuote(q){
+  q.updatedAt=new Date().toISOString();
+  const i=S.quotes.findIndex(x=>x.id===q.id);
+  if(i>=0) S.quotes[i]=q; else S.quotes.unshift(q);
+  save(); return q;
+}
+function getQuote(id){ return S.quotes.find(q=>q.id===id); }
+function deleteQuote(id){ S.quotes=S.quotes.filter(q=>q.id!==id); save(); }
+function setStatus(q,status){
+  q.history=q.history||[];
+  q.history.unshift({at:new Date().toISOString(),status});
+  q.status=status; q.updatedAt=new Date().toISOString(); save();
+}
+function duplicateQuote(q){
+  const c=JSON.parse(JSON.stringify(q));
+  c.id=uid(); c.number=nextNumber(c.type==='invoice'?'invoice':'quote'); c.status='draft';
+  c.issueDate=todayISO(); c.validUntil=addDays(todayISO(),Number(S.settings.defaults.validity)||30);
+  c.createdAt=new Date().toISOString(); c.updatedAt=c.createdAt; c.history=[];
+  c.sections=c.sections.map(s=>({id:uid(),name:s.name,items:s.items.map(i=>({id:uid(),ref:i.ref,description:i.description,qty:i.qty,unit:i.unit,price:i.price,discount:i.discount,vat:i.vat}))}));
+  bumpCounter(c.type==='invoice'?'invoice':'quote');
+  S.quotes.unshift(c); save(); return c;
+}
+function saveCustomer(data){
+  const i=S.customers.findIndex(c=>c.id===data.id);
+  if(i>=0) S.customers[i]=Object.assign(S.customers[i],data);
+  else S.customers.unshift(Object.assign({id:uid(),createdAt:new Date().toISOString()},data));
+  save();
+}
+function findCustomerByName(name){
+  if(!name) return null;
+  const n=name.trim().toLowerCase();
+  return S.customers.find(c=>(c.name||'').trim().toLowerCase()===n)||null;
+}
+function touchCustomerFromQuote(q){
+  if(!q.customer||!q.customer.name) return;
+  const ex=findCustomerByName(q.customer.name);
+  const rec={name:q.customer.name,company:q.customer.company||'',address:q.customer.address||'',phone:q.customer.phone||'',email:q.customer.email||'',taxId:q.customer.taxId||'',ice:q.customer.ice||''};
+  if(ex) saveCustomer(Object.assign({id:ex.id},rec)); else saveCustomer(rec);
+}
+function saveProduct(data){
+  const i=S.products.findIndex(p=>p.id===data.id);
+  if(i>=0) S.products[i]=Object.assign(S.products[i],data);
+  else S.products.unshift(Object.assign({id:uid(),createdAt:new Date().toISOString(),uses:0},data));
+  save();
+}
+function bumpProductUse(ref){
+  const p=S.products.find(x=>x.ref===ref||x.name===ref);
+  if(p){ p.uses=(p.uses||0)+1; save(); }
+}
+function stats(){
+  const all=S.quotes.filter(q=>q.type!=='invoice');
+  const by={draft:0,sent:0,accepted:0,rejected:0,expired:0,archived:0};
+  let total=0,acceptedValue=0,openValue=0;
+  all.forEach(q=>{
+    const st=effectiveStatus(q); by[st]=(by[st]||0)+1;
+    const t=computeTotals(q).ttc;
+    if(st!=='archived'){ total+=t; if(st==='accepted') acceptedValue+=t; if(st==='draft'||st==='sent') openValue+=t; }
+  });
+  const decided=by.accepted+by.rejected;
+  const conv=decided>0?Math.round(by.accepted/decided*100):0;
+  const months=[];
+  for(let i=5;i>=0;i--){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-i); const k=d.toISOString().slice(0,7); months.push({key:k,label:d.toLocaleDateString('fr-FR',{month:'short'}),count:0,value:0}); }
+  S.quotes.forEach(q=>{ const m=months.find(x=>x.key===monthKey(q.issueDate)); if(m){ m.count++; m.value+=computeTotals(q).ttc; } });
+  return {by,total,acceptedValue,openValue,conv,months,count:all.length};
+}
+function resetAll(){ S=emptyState(); localStorage.removeItem(KEY); saveNow(); }
+function exportJSON(){ return JSON.stringify({app:'pro-devis',v:1,exportedAt:new Date().toISOString(),state:S},null,2); }
+function importJSON(text){
+  const p=JSON.parse(text);
+  const st=p.state||p;
+  if(!st||!Array.isArray(st.quotes)) throw new Error('invalid');
+  S=Object.assign(emptyState(),st); S.settings=deepMerge(emptyState().settings,st.settings||{});
+  saveNow(); return true;
+}
+
+window.Store={
+  get state(){return S;}, load, save, saveNow, persist, uid, todayISO, addDays, round2,
+  fmtMoney, fmtNum, fmtDate, monthKey, nextNumber, bumpCounter, computeTotals, effectiveStatus,
+  newQuote, defaultItem, upsertQuote, getQuote, deleteQuote, setStatus, duplicateQuote,
+  saveCustomer, findCustomerByName, touchCustomerFromQuote, saveProduct, bumpProductUse,
+  stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState,
+  get settings(){return S.settings;}, CUR
+};
+})();
+/* doc — templates, document renderer, pagination, amount in words */
+(function(){
+const {fmtMoney,fmtDate,computeTotals,round2,todayISO}=Store;
+const TPL=[
+  {id:'modern',accent:'#1d4ed8',soft:'#eef4ff',dot:'#1d4ed8'},
+  {id:'minimal',accent:'#111827',soft:'#f4f5f7',dot:'#111827'},
+  {id:'luxury',accent:'#8a6d3b',soft:'#faf6ee',dot:'#8a6d3b'},
+  {id:'btp',accent:'#c2410c',soft:'#fff1e8',dot:'#c2410c'},
+  {id:'industrial',accent:'#0e7490',soft:'#e8f4f7',dot:'#0e7490'},
+  {id:'electric',accent:'#b45309',soft:'#fff8e6',dot:'#b45309'},
+  {id:'plumbing',accent:'#0e7490',soft:'#e6f6fa',dot:'#0e7490'},
+  {id:'it',accent:'#6d28d9',soft:'#f2edff',dot:'#6d28d9'},
+  {id:'freelance',accent:'#0f766e',soft:'#ecf7f5',dot:'#0f766e'},
+  {id:'commercial',accent:'#15803d',soft:'#eef7f0',dot:'#15803d'}
+];
+const tplById=id=>TPL.find(t=>t.id===id)||TPL[0];
+const money=(v,cur,L)=>'<bdi>'+esc(fmtMoney(v,cur,L))+'</bdi>';
+const num=(v,dec)=>'<bdi>'+esc(Store.fmtNum(v,dec))+'</bdi>';
+
+/* ---------- amount in words ---------- */
+const FR_U=['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'];
+const FR_T=['','','vingt','trente','quarante','cinquante','soixante','soixante-dix','quatre-vingt','quatre-vingt-dix'];
+function frBelow100(n){
+  if(n<20) return FR_U[n];
+  const t=Math.floor(n/10),u=n%10;
+  if(t===7||t===9){ return FR_T[t]+(u===1&&t===7?'-et-onze':'-'+FR_U[10+u]); }
+  if(u===0) return FR_T[t]+(t===8?'s':'');
+  if(u===1&&(t===2||t===3||t===4||t===5||t===6)) return FR_T[t]+'-et-un';
+  return FR_T[t]+'-'+FR_U[u];
+}
+function frBelow1000(n){
+  if(n<100) return frBelow100(n);
+  const h=Math.floor(n/100),r=n%100;
+  let s=h===1?'cent':FR_U[h]+' cent'+(r===0?'s':'');
+  return r? s+' '+frBelow100(r): s;
+}
+function frWords(n){
+  n=Math.round(n);
+  if(n===0) return 'zéro';
+  const parts=[];
+  const scales=[[1000000000,'milliard'],[1000000,'million'],[1000,'mille']];
+  for(const [val,name] of scales){
+    if(n>=val){ const c=Math.floor(n/val); n=n%val;
+      if(name==='mille') parts.push(c===1?'mille':frBelow1000(c)+' mille');
+      else parts.push(c===1?'un '+name:frBelow1000(c)+' '+name+(c>1?'s':''));
+    }
+  }
+  if(n>0) parts.push(frBelow1000(n));
+  return parts.join(' ').replace(/\s+/g,' ').trim();
+}
+const EN_U=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+const EN_T=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+function enBelow100(n){ if(n<20) return EN_U[n]; const t=Math.floor(n/10),u=n%10; return EN_T[t]+(u?'-'+EN_U[u]:''); }
+function enBelow1000(n){ if(n<100) return enBelow100(n); const h=Math.floor(n/100),r=n%100; return EN_U[h]+' hundred'+(r?' and '+enBelow100(r):''); }
+function enWords(n){
+  n=Math.round(n); if(n===0) return 'zero';
+  const parts=[]; const scales=[[1000000000,'billion'],[1000000,'million'],[1000,'thousand']];
+  for(const [val,name] of scales){ if(n>=val){ const c=Math.floor(n/val); n=n%val; parts.push(enBelow1000(c)+' '+name); } }
+  if(n>0) parts.push(enBelow1000(n));
+  return parts.join(' ');
+}
+const AR_U=['صفر','واحد','اثنان','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة','عشرة','أحد عشر','اثنا عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر'];
+const AR_T=['','','عشرون','ثلاثون','أربعون','خمسون','ستون','سبعون','ثمانون','تسعون'];
+const AR_H=['','مئة','مئتان','ثلاثمئة','أربعمئة','خمسمئة','ستمئة','سبعمئة','ثمانمئة','تسعمئة'];
+function arBelow100(n){ if(n<20) return AR_U[n]; const t=Math.floor(n/10),u=n%10; return (u? AR_U[u]+' و':'')+AR_T[t]; }
+function arBelow1000(n){
+  if(n<100) return arBelow100(n);
+  const h=Math.floor(n/100),r=n%100;
+  return AR_H[h]+(r?' و'+arBelow100(r):'');
+}
+function arWords(n){
+  n=Math.round(n); if(n===0) return 'صفر';
+  const parts=[]; const scales=[[1000000,'مليون'],[1000,'ألف']];
+  for(const [val,name] of scales){ if(n>=val){ const c=Math.floor(n/val); n=n%val; parts.push(arBelow1000(c)+' '+name); } }
+  if(n>0) parts.push(arBelow1000(n));
+  return parts.join(' و');
+}
+function amountWords(amount,currency,lang){
+  const whole=Math.floor(Math.abs(amount)), cents=Math.round((Math.abs(amount)-whole)*100);
+  const names={MAD:['dirhams','درهما','dirhams'],EUR:['euros','يورو','euros'],USD:['dollars','دولارا','dollars'],GBP:['livres','جنيهات','pounds']};
+  const nm=(names[currency]||names.MAD);
+  let w;
+  if(lang==='ar') w=arWords(whole)+' '+nm[1];
+  else if(lang==='en') w=enWords(whole)+' '+nm[2];
+  else w=frWords(whole)+' '+nm[0];
+  if(cents) w+= lang==='ar'?' و'+arWords(cents)+' سنتيما' : lang==='en'?' and '+enWords(cents)+' cents':' et '+frWords(cents)+' centimes';
+  return w;
+}
+
+/* ---------- element helpers ---------- */
+function el(tag,cls,html){ const e=document.createElement(tag); if(cls) e.className=cls; if(html!==undefined) e.innerHTML=html; return e; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function nl2br(s){ return esc(s).replace(/\n/g,'<br>'); }
+
+const PAGE_W=794, PAGE_H=1123, PAD_TOP=40, PAD_BOT=62;
+const BODY_H=PAGE_H-PAD_TOP-PAD_BOT;
+
+function docCss(q){
+  const tpl=tplById(q.template);
+  const accent=q.accent|| (Store.settings.brand&&Store.settings.brand.color) || tpl.accent;
+  let css='';
+  if(accent && accent!==tpl.accent){
+    css+='--d-accent:'+accent+';--d-soft:'+hexTint(accent,.92)+';';
+  }
+  return css;
+}
+function hexTint(hex,p){
+  const h=hex.replace('#',''); const n=h.length===3?h.split('').map(c=>c+c).join(''):h;
+  const r=parseInt(n.slice(0,2),16),g=parseInt(n.slice(2,4),16),b=parseInt(n.slice(4,6),16);
+  const mix=(c)=>Math.round(c+(255-c)*p);
+  return 'rgb('+mix(r)+','+mix(g)+','+mix(b)+')';
+}
+
+/* ---------- page construction ---------- */
+function newPage(q,opts){
+  const L=q.lang||'fr';
+  const page=el('div','doc');
+  page.setAttribute('data-tpl',q.template||'modern');
+  page.setAttribute('dir',L==='ar'?'rtl':'ltr');
+  page.style.cssText=docCss(q);
+  const body=el('div','d-body');
+  page.appendChild(body);
+  const foot=el('div','d-foot');
+  page.appendChild(foot);
+  return {page,body,foot};
+}
+function coLines(co,L){
+  const out=[];
+  if(co.address) out.push(esc(co.address).replace(/\n/g,' · '));
+  const c=[co.phone,co.email,co.website].filter(Boolean).map(esc).join(' · ');
+  if(c) out.push(c);
+  const legal=[];
+  if(co.ice) legal.push('ICE : '+esc(co.ice));
+  if(co.if) legal.push('IF : '+esc(co.if));
+  if(co.rc) legal.push('RC : '+esc(co.rc));
+  if(co.patente) legal.push('Patente : '+esc(co.patente));
+  if(co.vatNumber) legal.push('TVA : '+esc(co.vatNumber));
+  if(co.siren) legal.push('SIREN : '+esc(co.siren));
+  if(legal.length) out.push(legal.join(' · '));
+  if(co.bank) out.push(esc(co.bank));
+  return out;
+}
+function headBlock(q,L,compact){
+  const co=q.company||{};
+  const wrap=el('div','d-head');
+  const left=el('div','d-co');
+  if(co.logo) left.appendChild(el('img','d-logo')).src=co.logo;
+  else left.appendChild(el('div','d-logo-fallback',esc((co.name||'P').trim().slice(0,2).toUpperCase())));
+  const info=el('div');
+  info.appendChild(el('div','d-co-name',esc(co.name||'Votre entreprise')));
+  const lines=coLines(co,L);
+  if(lines.length) info.appendChild(el('div','d-co-lines',lines.map(x=>'<div>'+x+'</div>').join('')));
+  left.appendChild(info);
+  wrap.appendChild(left);
+  const right=el('div','d-doc-title');
+  const isInv=q.type==='invoice';
+  right.appendChild(el('div','t',esc(I18N.tl(L,isInv?'doc.invoice':'doc.quote'))));
+  right.appendChild(el('div','n',esc(I18N.tl(L,'doc.no'))+' '+esc(q.number||'—')));
+  const meta=[];
+  meta.push(I18N.tl(L,'doc.date')+' : '+fmtDate(q.issueDate,L));
+  if(!isInv && q.validUntil) meta.push(I18N.tl(L,'doc.validUntil')+' : '+fmtDate(q.validUntil,L));
+  if(q.customerRef) meta.push(I18N.tl(L,'doc.ref')+' : '+esc(q.customerRef));
+  right.appendChild(el('div','m',meta.join('<br>')));
+  wrap.appendChild(right);
+  return wrap;
+}
+function partiesBlock(q,L){
+  const wrap=el('div','d-parties');
+  const c=q.customer||{};
+  const b1=el('div','d-box');
+  b1.appendChild(el('div','k',I18N.tl(L,'doc.billTo')));
+  b1.appendChild(el('div','nm',esc(c.name||'—')));
+  const lines=[];
+  if(c.company) lines.push(esc(c.company));
+  if(c.address) lines.push(esc(c.address).replace(/\n/g,'<br>'));
+  const ct=[c.phone,c.email].filter(Boolean).map(esc).join(' · ');
+  if(ct) lines.push(ct);
+  const ids=[];
+  if(c.taxId) ids.push(I18N.tl(L,'edit.taxId')+' : '+esc(c.taxId));
+  if(c.ice) ids.push('ICE : '+esc(c.ice));
+  if(ids.length) lines.push(ids.join(' · '));
+  b1.setAttribute('dir','auto');
+  b1.appendChild(el('div','ln',lines.join('<br>')));
+  wrap.appendChild(b1);
+  const b2=el('div','d-box');
+  b2.appendChild(el('div','k',I18N.tl(L,'doc.from')));
+  b2.appendChild(el('div','nm',esc((q.company||{}).name||'—')));
+  const l2=[];
+  if(q.company&&q.company.phone) l2.push(esc(q.company.phone));
+  if(q.company&&q.company.email) l2.push(esc(q.company.email));
+  if(q.paymentTerms) l2.push(I18N.tl(L,'doc.payment')+' : '+esc(q.paymentTerms));
+  if(q.deliveryTerms) l2.push(I18N.tl(L,'doc.delivery')+' : '+esc(q.deliveryTerms));
+  b2.setAttribute('dir','auto');
+  b2.appendChild(el('div','ln',l2.join('<br>')));
+  wrap.appendChild(b2);
+  return wrap;
+}
+function projectBlock(q,L){
+  if(!q.projectTitle&&!q.projectDescription) return null;
+  const d=el('div','d-proj');
+  if(q.projectTitle) d.appendChild(el('div','ttl',esc(q.projectTitle)));
+  if(q.projectDescription) d.appendChild(el('div',null,nl2br(q.projectDescription)));
+  return d;
+}
+function tableEl(L,cur){
+  const t=el('table','d-tbl');
+  t.innerHTML='<colgroup><col style="width:11%"><col style="width:39%"><col style="width:8%"><col style="width:8%"><col style="width:14%"><col style="width:8%"><col style="width:12%"></colgroup>'+
+    '<thead><tr>'+
+    '<th>'+esc(I18N.tl(L,'doc.ref'))+'</th>'+
+    '<th>'+esc(I18N.tl(L,'doc.designation'))+'</th>'+
+    '<th class="num">'+esc(I18N.tl(L,'doc.qty'))+'</th>'+
+    '<th>'+esc(I18N.tl(L,'doc.unit'))+'</th>'+
+    '<th class="num">'+esc(I18N.tl(L,'doc.unitPrice'))+'</th>'+
+    '<th class="num">'+esc(I18N.tl(L,'doc.disc'))+'</th>'+
+    '<th class="num">'+esc(I18N.tl(L,'doc.totalHT'))+'</th>'+
+    '</tr></thead><tbody></tbody>';
+  return t;
+}
+function rowEl(L,it,cur){
+  const tr=el('tr');
+  tr.innerHTML='<td class="c-ref" dir="auto">'+esc(it.ref||'')+'</td>'+
+    '<td dir="auto">'+nl2br(it.description||'')+(Number(it.vat)&&Number(it.vat)!==Number(Store.settings.defaults.vat)?'<div style="font-size:8px;color:#98a2b3">TVA '+esc(it.vat)+'%</div>':'')+'</td>'+
+    '<td class="num">'+num(it.qty,it.qty%1?2:0)+'</td>'+
+    '<td dir="auto">'+esc(it.unit||'')+'</td>'+
+    '<td class="num">'+money(it.price,cur,L)+'</td>'+
+    '<td class="num">'+(Number(it.discount)?'<bdi>'+esc(it.discount)+'%</bdi>':'—')+'</td>'+
+    '<td class="num">'+money(it._net,cur,L)+'</td>';
+  return tr;
+}
+function secRow(L,name){
+  const tr=el('tr','sec');
+  tr.innerHTML='<td colspan="7">'+esc(name)+'</td>';
+  return tr;
+}
+function secSubRow(L,name,amount,cur){
+  const tr=el('tr','sec-sub');
+  tr.innerHTML='<td colspan="6" style="text-align:end" dir="auto">'+esc(name)+'</td><td class="num">'+money(amount,cur,L)+'</td>';
+  return tr;
+}
+function totalsBlock(q,L,tot){
+  const cur=q.currency, wrap=el('div','d-totals');
+  const t=el('table'); const rows=[];
+  const add=(l,v,cls)=>{ rows.push('<tr'+(cls?' class="'+cls+'"':'')+'><td class="l">'+esc(l)+'</td><td class="v"><bdi>'+esc(v)+'</bdi></td></tr>'); };
+  add(I18N.tl(L,'doc.subtotal'),fmtMoney(tot.subtotal,cur,L));
+  if(tot.discount>0) add(I18N.tl(L,'doc.globalDiscount'),'− '+fmtMoney(tot.discount,cur,L));
+  if(tot.chargesTotal>0) add(I18N.tl(L,'edit.extraCharges'),fmtMoney(tot.chargesTotal,cur,L));
+  if(tot.discount>0||tot.chargesTotal>0) add(I18N.tl(L,'doc.taxable'),fmtMoney(tot.taxable,cur,L));
+  tot.vatGroups.forEach(g=>add(I18N.tl(L,'doc.vatLine',{r:g.rate}),fmtMoney(g.amount,cur,L)));
+  if(!tot.vatGroups.length) add(I18N.tl(L,'doc.vatTotal'),fmtMoney(0,cur,L));
+  add(I18N.tl(L,'doc.totalTTC'),fmtMoney(tot.ttc,cur,L),'grand');
+  if(tot.deposit>0){
+    add(I18N.tl(L,'doc.deposit')+' ('+Store.fmtNum(q.depositPct,0)+'%)',fmtMoney(tot.deposit,cur,L),'deposit');
+    add(I18N.tl(L,'doc.balance'),fmtMoney(tot.balance,cur,L),'deposit');
+  }
+  t.innerHTML=rows.join('');
+  wrap.appendChild(t);
+  return wrap;
+}
+function termsBlock(q,L){
+  const items=[];
+  if(q.paymentTerms) items.push([I18N.tl(L,'doc.payment'),esc(q.paymentTerms)]);
+  if(q.deliveryTerms) items.push([I18N.tl(L,'doc.delivery'),esc(q.deliveryTerms)]);
+  if(q.validUntil&&q.type!=='invoice') items.push([I18N.tl(L,'doc.validity'),fmtDate(q.validUntil,L)]);
+  if(q.exclusions) items.push([I18N.tl(L,'doc.exclusions'),nl2br(q.exclusions)]);
+  if(q.notes) items.push([I18N.tl(L,'doc.notes'),nl2br(q.notes)]);
+  if(!items.length) return null;
+  const g=el('div','d-terms');
+  items.forEach(([k,v])=>{ const d=el('div'); d.innerHTML='<h4>'+k+'</h4><div>'+v+'</div>'; g.appendChild(d); });
+  return g;
+}
+function signBlock(q,L){
+  const s=el('div','d-sign');
+  const b1=el('div','box'); b1.innerHTML='<b>'+esc(I18N.tl(L,'doc.signClient'))+'</b><div style="margin-top:26px">'+esc(I18N.tl(L,'doc.date'))+' : ______________</div>';
+  const b2=el('div','box'); b2.innerHTML='<b>'+esc(I18N.tl(L,'doc.signCompany'))+'</b>';
+  const st=el('div','stamp',esc(I18N.tl(L,'doc.stamp')));
+  s.appendChild(b1); s.appendChild(b2); s.appendChild(st);
+  return s;
+}
+function wordsBlock(q,L,tot){
+  if(!tot.ttc) return null;
+  const w=amountWords(tot.ttc,q.currency,L);
+  const d=el('div','d-words');
+  d.textContent=I18N.tl(L,'doc.words',{d:q.type==='invoice'?I18N.tl(L,'doc.invoice').toLowerCase():I18N.tl(L,'doc.quote').toLowerCase(),w:''}).replace(/:\s*$/,'')+' '+w;
+  return d;
+}
+
+/* ---------- paginate ---------- */
+function buildPages(q,opts){
+  opts=opts||{};
+  const L=q.lang||'fr', cur=q.currency||'MAD';
+  const tot=computeTotals(q);
+  const pages=[];
+  /* measuring stage: pages must be attached to the document or scrollHeight is 0
+     and every row "fits" (long quotes then overflow a single page) */
+  const stage=el('div');
+  stage.style.cssText='position:fixed;left:-20000px;top:0;width:'+PAGE_W+'px;visibility:hidden;pointer-events:none';
+  document.body.appendChild(stage);
+  const mk=()=>{ const p=newPage(q,opts); stage.appendChild(p.page); pages.push(p); return p; };
+  let cur_p=mk();
+
+  const foot=()=>{
+    pages.forEach((p,i)=>{
+      p.foot.innerHTML='<div>'+esc((q.company&&q.company.name)||'')+(q.company&&q.company.ice?' · ICE '+esc(q.company.ice):'')+'</div>'+
+        '<div>'+esc(q.number||'')+' · '+esc(I18N.tl(L,'doc.page',{p:i+1,t:pages.length}))+'</div>';
+    });
+  };
+  /* .d-body is a flex column with a fixed height, so its children shrink instead of
+     overflowing: scrollHeight never grows. Measure the natural content height instead. */
+  const contentH=(body)=>{
+    const h0=body.style.height, f0=body.style.flex;
+    body.style.height='auto'; body.style.flex='none';
+    const h=body.scrollHeight;
+    body.style.height=h0; body.style.flex=f0;
+    return h-(PAD_TOP+PAD_BOT);
+  };
+  const fits=(node,parent)=>{
+    const host=parent||cur_p.body;
+    host.appendChild(node);
+    if(contentH(cur_p.body)>BODY_H+1){ host.removeChild(node); return false; }
+    return true;
+  };
+  const push=(node,allowEmptyPage)=>{
+    if(fits(node)) return true;
+    if(!allowEmptyPage) return false;
+    cur_p=mk();
+    return fits(node);
+  };
+
+  // page 1 fixed header blocks
+  cur_p.body.appendChild(headBlock(q,L));
+  cur_p.body.appendChild(partiesBlock(q,L));
+  const pj=projectBlock(q,L); if(pj) cur_p.body.appendChild(pj);
+
+  // table
+  let table=tableEl(L,cur), tbody=table.querySelector('tbody');
+  cur_p.body.appendChild(table);
+  const newTableOn=(page)=>{ const t=tableEl(L,cur); page.body.appendChild(t); table=t; tbody=t.querySelector('tbody'); };
+
+  const addRow=(r)=>{
+    if(!fits(r,tbody)){ cur_p=mk(); newTableOn(cur_p); tbody.appendChild(r); }
+  };
+  (q.sections||[]).forEach((sec,si)=>{
+    const items=(sec.items||[]).filter(it=>(it.description||'').trim()||Number(it.price));
+    if(!items.length&&!(sec.name||'').trim()) return;
+    if((sec.name||'').trim()){
+      const head=secRow(L,sec.name);
+      if(!fits(head,tbody)){ cur_p=mk(); newTableOn(cur_p); tbody.appendChild(head); }
+      /* never leave a section title alone at the bottom of a page */
+      if(items.length){
+        const probe=rowEl(L,items[0],cur);
+        if(!fits(probe,tbody)){
+          tbody.removeChild(head);
+          cur_p=mk(); newTableOn(cur_p); tbody.appendChild(head);
+        } else { tbody.removeChild(probe); }
+      }
+    }
+    items.forEach(it=>{ addRow(rowEl(L,it,cur)); });
+    if((sec.name||'').trim() && items.length){
+      const sub=round2(items.reduce((s,i)=>s+(i._net||0),0));
+      addRow(secSubRow(L,sec.name,sub,cur));
+    }
+  });
+
+  // totals + words + terms + signature
+  const tb=totalsBlock(q,L,tot);
+  if(!fits(tb)){ cur_p=mk(); cur_p.body.appendChild(tb); }
+  const wb=wordsBlock(q,L,tot); if(wb) push(wb,true);
+  const terms=termsBlock(q,L); if(terms) push(terms,true);
+  const sign=signBlock(q,L);
+  if(!fits(sign)){ cur_p=mk(); cur_p.body.appendChild(sign); }
+  foot();
+  stage.parentNode&&stage.parentNode.removeChild(stage);
+  return pages;
+}
+
+/* ---------- render into a host ---------- */
+function renderPages(q,opts){
+  opts=opts||{};
+  const scale=opts.scale||1;
+  const host=el('div','doc-stage');
+  host.style.cssText='position:absolute;left:-20000px;top:0;visibility:hidden;width:'+PAGE_W+'px';
+  document.body.appendChild(host);
+  const pages=buildPages(q,opts);
+  pages.forEach(p=>host.appendChild(p.page));
+  // move into visible wrappers
+  const out=el('div','doc-stage');
+  pages.forEach(p=>{
+    const wrap=el('div','doc-scale');
+    wrap.style.width=Math.round(PAGE_W*scale)+'px';
+    wrap.style.height=Math.round(PAGE_H*scale)+'px';
+    p.page.style.transform='scale('+scale+')';
+    p.page.style.transformOrigin='top left';
+    wrap.appendChild(p.page);
+    out.appendChild(wrap);
+  });
+  document.body.removeChild(host);
+  return out;
+}
+/* full-size pages kept in DOM (for html2canvas) */
+function renderFull(q){
+  const host=el('div','print-stage');
+  host.style.cssText='position:fixed;left:-20000px;top:0;width:'+PAGE_W+'px;background:#fff';
+  document.body.appendChild(host);
+  const pages=buildPages(q);
+  pages.forEach(p=>host.appendChild(p.page));
+  return {host,pages:pages.map(p=>p.page)};
+}
+function previewHTML(q,scale){ return renderPages(q,{scale:scale||0.55}); }
+
+window.Doc={TPL,tplById,buildPages,renderPages,renderFull,previewHTML,amountWords,esc,PAGE_W,PAGE_H};
+})();
+/* pdf — print pipeline + direct PDF download */
+(function(){
+const {esc}=Doc;
+function fileName(q){
+  const n=(q.number||'devis').replace(/[^\w\-]+/g,'-');
+  const c=((q.customer&&q.customer.name)||'').replace(/[^\w\-]+/g,'-').replace(/^-+|-+$/g,'');
+  return (n+(c?'-'+c:'')).replace(/-+/g,'-').toLowerCase()+'.pdf';
+}
+async function download(q){
+  if(typeof html2canvas!=='function'||!window.jspdf) throw new Error('lib');
+  const {host,pages}=Doc.renderFull(q);
+  try{
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+    for(let i=0;i<pages.length;i++){
+      const canvas=await html2canvas(pages[i],{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:Doc.PAGE_W,windowHeight:Doc.PAGE_H});
+      const img=canvas.toDataURL('image/jpeg',0.94);
+      if(i>0) pdf.addPage('a4','portrait');
+      pdf.addImage(img,'JPEG',0,0,210,297,undefined,'FAST');
+    }
+    pdf.save(fileName(q));
+  } finally {
+    if(host&&host.parentNode) host.parentNode.removeChild(host);
+  }
+}
+function print(q){
+  const root=document.getElementById('print-root');
+  root.innerHTML='';
+  const {host,pages}=Doc.renderFull(q);
+  pages.forEach(p=>{ p.style.position='static'; root.appendChild(p); });
+  if(host&&host.parentNode) host.parentNode.removeChild(host);
+  const done=()=>{ root.innerHTML=''; window.removeEventListener('afterprint',done); };
+  window.addEventListener('afterprint',done);
+  setTimeout(()=>window.print(),80);
+  setTimeout(done,60000);
+}
+function printHTML(html){ /* reserved */ }
+window.Pdf={download,print,fileName};
+})();
+/* ai — local engine (glossary + rules) with optional Gemini */
+(function(){
+const G=[
+ {k:['carrelage','zellige','faience','faïence','tile','بلاط','زليج'],fr:'Fourniture et pose de carrelage',ar:'توريد و تركيب الزليج',en:'Supply and fitting of tiling',unit:'m2',trade:'btp'},
+ {k:['peinture','peindre','paint','صباغة','دهن'],fr:'Travaux de peinture',ar:'أشغال الصباغة',en:'Painting works',unit:'m2',trade:'btp'},
+ {k:['platre','plâtre','placo','faux plafond','gypsum','جبص','سقف'],fr:'Plâtrerie et faux plafond',ar:'الجبص و السقف المستعار',en:'Plastering and suspended ceiling',unit:'m2',trade:'btp'},
+ {k:['maconnerie','maçonnerie','beton','béton','mur','brique','بناء','خرسانة'],fr:'Maçonnerie',ar:'البناء',en:'Masonry',unit:'m2',trade:'btp'},
+ {k:['electricite','électricité','electrique','électrique','cablage','câblage','electric','كهرباء'],fr:'Installation électrique',ar:'التركيب الكهربائي',en:'Electrical installation',unit:'forfait',trade:'electric'},
+ {k:['plomberie','plomb','tuyau','robinet','sanitaire','سباكة','أنابيب'],fr:'Travaux de plomberie',ar:'أشغال السباكة',en:'Plumbing works',unit:'forfait',trade:'plumbing'},
+ {k:['menuiserie','bois','porte','fenetre','fenêtre','placard','نجارة','باب','نافذة'],fr:'Menuiserie bois',ar:'النجارة الخشبية',en:'Wood carpentry',unit:'u',trade:'btp'},
+ {k:['aluminium','alu','vitrage','verre','الومنيوم','زجاج'],fr:'Menuiserie aluminium et vitrage',ar:'الألمنيوم و الزجاج',en:'Aluminium and glazing',unit:'m2',trade:'btp'},
+ {k:['etancheite','étanchéité','isolation','عزل'],fr:'Étanchéité et isolation',ar:'العزل و الصد',en:'Waterproofing and insulation',unit:'m2',trade:'btp'},
+ {k:['climatisation','clim','climatiseur','تكييف'],fr:'Installation de climatisation',ar:'تركيب المكيفات',en:'Air conditioning installation',unit:'u',trade:'industrial'},
+ {k:['chauffage','chauffe-eau','تسخين'],fr:'Installation de chauffage',ar:'تركيب التدفئة',en:'Heating installation',unit:'u',trade:'plumbing'},
+ {k:['demolition','démolition','cassage','هدم'],fr:'Démolition et évacuation',ar:'الهدم و الإخلاء',en:'Demolition and removal',unit:'forfait',trade:'btp'},
+ {k:['nettoyage','menage','ménage','تنظيف'],fr:'Nettoyage de fin de chantier',ar:'التنظيف بعد الأشغال',en:'Post-construction cleaning',unit:'forfait',trade:'commercial'},
+ {k:['demenagement','déménagement','نقل'],fr:'Déménagement',ar:'النقل',en:'Moving service',unit:'forfait',trade:'commercial'},
+ {k:['jardin','espaces verts','gazon','حديقة'],fr:'Aménagement d\'espaces verts',ar:'تهيئة المساحات الخضراء',en:'Landscaping',unit:'forfait',trade:'commercial'},
+ {k:['soudure','metal','métal','ferronnerie','حدادة'],fr:'Ferronnerie et soudure',ar:'الحدادة و اللحام',en:'Metalwork and welding',unit:'ml',trade:'industrial'},
+ {k:['main d\'oeuvre','main dœuvre','mo','يد عاملة','labour','labor'],fr:'Main d\'œuvre',ar:'يد عاملة',en:'Labour',unit:'day',trade:'generic'},
+ {k:['deplacement','déplacement','transport','تنقل'],fr:'Frais de déplacement',ar:'مصاريف التنقل',en:'Travel expenses',unit:'forfait',trade:'generic'},
+ {k:['etude','étude','conseil','استشارة'],fr:'Étude et conseil',ar:'الدراسة و الاستشارة',en:'Study and consulting',unit:'forfait',trade:'freelance'},
+ {k:['formation','تكوين'],fr:'Formation',ar:'التكوين',en:'Training',unit:'day',trade:'freelance'},
+ {k:['maintenance','entretien','صيانة'],fr:'Maintenance préventive',ar:'الصيانة الوقائية',en:'Preventive maintenance',unit:'forfait',trade:'industrial'},
+ {k:['reparation','réparation','إصلاح'],fr:'Réparation',ar:'الإصلاح',en:'Repair',unit:'forfait',trade:'industrial'},
+ {k:['site web','website','application','تطبيق','موقع'],fr:'Création de site web',ar:'إنشاء موقع إلكتروني',en:'Website development',unit:'forfait',trade:'it'},
+ {k:['reseau','réseau','network','wifi','شبكة'],fr:'Installation réseau',ar:'تركيب الشبكة',en:'Network installation',unit:'forfait',trade:'it'},
+ {k:['logiciel','software','برنامج'],fr:'Développement logiciel',ar:'تطوير برمجيات',en:'Software development',unit:'forfait',trade:'it'},
+ {k:['serveur','server','خادم'],fr:'Configuration serveur',ar:'إعداد الخادم',en:'Server configuration',unit:'forfait',trade:'it'},
+ {k:['camera','caméra','surveillance','كاميرا'],fr:'Vidéosurveillance',ar:'كاميرات المراقبة',en:'CCTV installation',unit:'u',trade:'electric'},
+ {k:['porte','باب'],fr:'Fourniture et pose de porte',ar:'توريد و تركيب باب',en:'Supply and fitting of door',unit:'u',trade:'btp'},
+ {k:['fenetre','fenêtre','نافذة'],fr:'Fourniture et pose de fenêtre',ar:'توريد و تركيب نافذة',en:'Supply and fitting of window',unit:'u',trade:'btp'}
+];
+const UNITS={'m2':'m2','m²':'m2','ml':'ml','m':'ml','u':'u','unite':'u','unité':'u','piece':'u','pièce':'u','h':'hour','heure':'hour','j':'day','jour':'day','journee':'day','kg':'kg','lot':'lot','forfait':'forfait','mois':'month'};
+const QRE=/(\d+(?:[.,]\d+)?)\s*(m2|m²|ml|m|u|unité|unite|pièce|piece|pcs|h|heure|heures|j|jour|jours|kg|lot|forfait|mois)?/gi;
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function matchTerm(text){
+  const n=norm(text);
+  let best=null,bestLen=0;
+  G.forEach(g=>{
+    g.k.forEach(k=>{ const kn=norm(k); if(n.includes(kn)&&kn.length>bestLen){ best=g; bestLen=kn.length; } });
+  });
+  return best;
+}
+function parseText(text){
+  const out=[];
+  const chunks=String(text||'').split(/[\n;•·]+|(?:\s+et\s+)|,/i).map(s=>s.trim()).filter(Boolean);
+  chunks.forEach(ch=>{
+    const g=matchTerm(ch);
+    QRE.lastIndex=0;
+    const m=QRE.exec(ch);
+    let qty=1,unit=g?g.unit:'u';
+    if(m){ qty=parseFloat(m[1].replace(',','.'))||1; if(m[2]) unit=UNITS[norm(m[2])]||unit; }
+    if(!g&&!m) return;
+    const desc=g? g.fr : ch.charAt(0).toUpperCase()+ch.slice(1);
+    out.push({ref:'',description:desc,qty:qty,unit:unit,price:0,discount:0,vat:Number(Store.settings.defaults.vat)||20});
+  });
+  return out;
+}
+function improve(desc,lang){
+  let s=String(desc||'').trim().replace(/\s+/g,' ');
+  if(!s) return '';
+  const g=matchTerm(s);
+  const base=g?(lang==='ar'?g.ar:lang==='en'?g.en:g.fr):s;
+  const qm=s.match(/(\d+(?:[.,]\d+)?)\s*(m2|m²|ml|u|unité|pièce|h|jour|j|kg|lot|forfait)/i);
+  const qty=qm?qm[1]+' '+qm[2]:'';
+  if(lang==='ar') return base+(qty?' ('+qty+')':'')+' — توريد و تنفيذ حسب المواصفات المتفق عليها';
+  if(lang==='en') return base+(qty?' ('+qty+')':'')+' — supply and installation to agreed specifications';
+  return base+(qty?' ('+qty+')':'')+' — fourniture et mise en œuvre selon spécifications convenues';
+}
+function translate(desc,target){
+  const g=matchTerm(desc);
+  if(g) return target==='ar'?g.ar:target==='en'?g.en:g.fr;
+  let s=String(desc||'');
+  const dict=[['fourniture et pose','توريد و تركيب','supply and fitting'],['main d\'œuvre','يد عاملة','labour'],['travaux de','أشغال','works of'],['fourniture','توريد','supply'],['pose','تركيب','fitting'],['installation','تركيب','installation'],['réparation','إصلاح','repair'],['peinture','صباغة','painting'],['nettoyage','تنظيف','cleaning'],['déplacement','تنقل','travel'],['forfait','مبلغ جزافي','flat rate'],['selon spécifications convenues','حسب المواصفات المتفق عليها','to agreed specifications']];
+  dict.forEach(([fr,ar,en])=>{
+    const from=target==='ar'?fr:target==='en'?fr:fr;
+    const to=target==='ar'?ar:en;
+    const re=new RegExp(from,'gi');
+    s=s.replace(re,to);
+  });
+  return s;
+}
+function missing(q){
+  const out=[];
+  const co=q.company||{}, c=q.customer||{};
+  if(!co.name) out.push({field:'company.name',msg:{fr:'Nom de votre entreprise manquant',ar:'اسم شركتك ناقص',en:'Your company name is missing'}});
+  if(!co.ice&&!co.siren) out.push({field:'company.ice',msg:{fr:'ICE (ou SIREN) manquant sur l\'entreprise',ar:'ICE (أو SIREN) ناقص',en:'ICE (or SIREN) missing on the company'}});
+  if(!co.phone&&!co.email) out.push({field:'company.phone',msg:{fr:'Aucun contact de l\'entreprise (téléphone ou e-mail)',ar:'لا يوجد اتصال للشركة (هاتف أو بريد)',en:'No company contact (phone or email)'}});
+  if(!c.name) out.push({field:'customer.name',msg:{fr:'Nom du client manquant',ar:'اسم الزبون ناقص',en:'Customer name missing'}});
+  if(!c.phone&&!c.email) out.push({field:'customer.phone',msg:{fr:'Aucun contact du client',ar:'لا يوجد اتصال للزبون',en:'No customer contact'}});
+  if(!q.validUntil) out.push({field:'validUntil',msg:{fr:'Date de validité manquante',ar:'تاريخ الصلاحية ناقص',en:'Validity date missing'}});
   if(!q.paymentTerms) out.push({field:'paymentTerms',msg:{fr:'Conditions de paiement manquantes',ar:'شروط الدفع ناقصة',en:'Payment terms missing'}});
   const tot=Store.computeTotals(q);
   if(tot.lineCount===0) out.push({field:'lines',msg:{fr:'Aucune ligne dans le devis',ar:'لا يوجد أي سطر في العرض',en:'No line in the quote'}});
