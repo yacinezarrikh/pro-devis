@@ -307,6 +307,8 @@ const D = {
 'doc.tpl.it':['IT & Technologie','تكنولوجيا المعلومات','IT & Technology'],
 'doc.tpl.freelance':['Freelance & Conseil','مستقل و استشارات','Freelancers & Consulting'],
 'doc.tpl.commercial':['Commercial général','تجاري عام','General Commercial'],
+'terms.payment.default':['Acompte de 30 % à la commande, solde à la livraison.','تسبيق 30% عند الطلب، الباقي عند التسليم.','30% deposit on order, balance on delivery.'],
+'terms.delivery.default':['Délai à convenir','المدة تحدد بالاتفاق','Lead time to be agreed'],
 'unit.piece':['u','وحدة','pc'],
 'unit.m2':['m²','م²','m²'],
 'unit.ml':['ml','م.ط','lm'],
@@ -483,9 +485,14 @@ function newQuote(){
     customer:{name:'',company:'',address:'',phone:'',email:'',taxId:'',ice:''},
     sections:[{id:uid(),name:'',items:[defaultItem()]}],
     charges:[], globalDiscount:{type:'percent',value:0}, depositPct:Number(d.deposit)||0,
-    paymentTerms:d.payment||'', deliveryTerms:d.delivery||'', notes:'', exclusions:'',
+    paymentTerms:defaultTerms('payment',d.docLang||'fr',d.payment), deliveryTerms:defaultTerms('delivery',d.docLang||'fr',d.delivery), notes:'', exclusions:'',
     createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), history:[]
   };
+}
+function defaultTerms(kind,lang,custom){
+  const shipped=I18N.tl('fr','terms.'+kind+'.default');
+  if(custom&&custom.trim()&&custom.trim()!==shipped) return custom;
+  return I18N.tl(lang||'fr','terms.'+kind+'.default');
 }
 function defaultItem(){ return {id:uid(),ref:'',description:'',qty:1,unit:'u',price:0,discount:0,vat:Number(S.settings.defaults.vat)||20}; }
 
@@ -573,7 +580,7 @@ window.Store={
   fmtMoney, fmtNum, fmtDate, monthKey, nextNumber, bumpCounter, computeTotals, effectiveStatus,
   newQuote, defaultItem, upsertQuote, getQuote, deleteQuote, setStatus, duplicateQuote,
   saveCustomer, findCustomerByName, touchCustomerFromQuote, saveProduct, bumpProductUse,
-  stats, logActivity, resetAll, exportJSON, importJSON, pullRemote, pushRemotePublic:pushRemote, isRemote, emptyState,
+  stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, pullRemote, pushRemotePublic:pushRemote, isRemote, emptyState,
   get settings(){return S.settings;}, CUR
 };
 })();
@@ -1248,7 +1255,10 @@ function setLang(l){
   I18N.setLang(l); S().ui.lang=l;
   // the document language follows the interface language unless it was set to something else on purpose
   if(S().settings.defaults.docLang===prev) S().settings.defaults.docLang=l;
-  if(window.Editor&&Editor.q&&Editor.q()&&Editor.q().lang===prev) Editor.q().lang=l;
+  if(window.Editor&&Editor.q&&Editor.q()&&Editor.q().lang===prev){
+    Editor.q().lang=l;
+    if(window.EditorActions&&EditorActions.syncTermsToLang) EditorActions.syncTermsToLang(prev,l);
+  }
   Store.save();
   render();
 }
@@ -2043,6 +2053,15 @@ function toInvoice(){
   toast(t('toast.invoiceCreated'),'ok');
   Editor.setW(null); UI.go('#/quote/'+inv.id);
 }
+function syncTermsToLang(prevLang,newLang){
+  const q=Editor.q(); if(!q) return;
+  ['payment','delivery'].forEach(kind=>{
+    const key=kind==='payment'?'paymentTerms':'deliveryTerms';
+    const cur=(q[key]||'').trim();
+    const isDefault=['fr','ar','en'].some(l=>cur===''||cur===I18N.tl(l,'terms.'+kind+'.default'));
+    if(isDefault) q[key]=I18N.tl(newLang,'terms.'+kind+'.default');
+  });
+}
 function setStatus(v){
   const q=Editor.q();
   q.status=v; q.history=q.history||[]; q.history.unshift({at:new Date().toISOString(),status:v});
@@ -2195,7 +2214,7 @@ async function aiTranslate(){
   renderFromW(); Editor.markDirty();
   aiOut('<div class="pill accepted">'+esc(t('ai.translated'))+'</div>');
 }
-window.EditorActions={save,preview,downloadPDF,printQ,whatsapp,email,share,duplicate,del,toInvoice,setStatus,
+window.EditorActions={syncTermsToLang,save,preview,downloadPDF,printQ,whatsapp,email,share,duplicate,del,toInvoice,setStatus,
   lineAdd,lineDel,lineMove,secAdd,secDel,chargeAdd,chargeDel,tplSet,pickCustomer,pickProduct,
   aiParse,aiImprove,aiMissing,aiStructure,aiTranslate,renderFromW,summaryText,requireSaved};
 })();
