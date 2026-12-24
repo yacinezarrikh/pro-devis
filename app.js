@@ -90,6 +90,18 @@ const D = {
 'dash.emptyTitle':['Votre premier devis','أول عرض سعر لك','Your first quote'],
 'dash.emptyText':['Créez un devis en 2 minutes, choisissez un modèle et envoyez-le au client.','أنشئ عرض سعر في دقيقتين، اختر قالبا و أرسله للزبون.','Create a quote in 2 minutes, pick a template and send it.'],
 'dash.expiring':['Expire bientôt','ينتهي قريبا','Expiring soon'],
+'dash.followUps':['À relancer','للمتابعة','To follow up'],
+'dash.waiting':['{d} j sans réponse','{d} يوم بلا جواب','{d} days waiting'],
+'action.followUp':['Relancer','متابعة','Follow up'],
+'fu.title':['Relancer le devis {n}','متابعة عرض السعر {n}','Follow up quote {n}'],
+'fu.hint':['Message prêt pour le client, dans la langue du devis. Modifiez-le si besoin, puis envoyez-le ou copiez-le.','الرسالة واجدة للزبون بلغة العرض. عدلها إلا بغيت، من بعد صيفطها ولا كوبيها.','Message ready for the customer, in the quote language. Edit it if you like, then send or copy it.'],
+'fu.hello':['Bonjour {c},','مرحبا {c}،','Hello {c},'],
+'fu.helloSir':['Bonjour,','مرحبا،','Hello,'],
+'fu.body':['Je reviens vers vous au sujet du devis {n} du {d} d\'un montant de {t}, sans réponse pour le moment. Il reste valable jusqu\'au {v}.\n\nSouhaitez-vous que nous en parlions ? Je peux ajuster les quantités ou le budget.\n\nCordialement,\n{s}','كنرجع ليك بخصوص عرض السعر {n} بتاريخ {d} بمبلغ {t}، ما توصلت بجواب حتى دابا. باقي صالح حتى {v}.\n\nواش تحب نهدرو عليه؟ نقدر نعدل الكميات ولا الميزانية.\n\nتحياتي،\n{s}','I am following up on quote {n} dated {d} for {t}, which I have not heard back on yet. It stays valid until {v}.\n\nWould you like to talk it over? I can adjust the quantities or the budget.\n\nBest regards,\n{s}'],
+'fu.copy':['Copier','نسخ','Copy'],
+'fu.last':['Dernière relance : {d}','آخر متابعة: {d}','Last follow-up: {d}'],
+'fu.none':['Jamais relancé','ما تدارت حتى متابعة','Never followed up'],
+'fu.sent':['Relance enregistrée','تم تسجيل المتابعة','Follow-up recorded'],
 'quotes.title':['Devis','عروض الأسعار','Quotes'],
 'quotes.emptyTitle':['Aucun devis','لا يوجد عرض سعر','No quotes'],
 'quotes.emptyText':['Créez votre premier devis.','أنشئ أول عرض سعر.','Create your first quote.'],
@@ -590,6 +602,24 @@ function bumpProductUse(ref){
   const p=S.products.find(x=>x.ref===ref||x.name===ref);
   if(p){ p.uses=(p.uses||0)+1; save(); }
 }
+/* ---- follow-ups: which sent quotes have been waiting too long ---- */
+const FOLLOW_DAYS=5;
+function daysSince(iso){
+  if(!iso) return 0;
+  const a=new Date(String(iso).slice(0,10)+'T12:00:00'), b=new Date(todayISO()+'T12:00:00');
+  if(isNaN(a.getTime())) return 0;
+  return Math.max(0,Math.round((b-a)/86400000));
+}
+function lastTouch(q){
+  const f=(q&&q.followUps)||[];
+  return f.length? String(f[f.length-1].at||'').slice(0,10) : ((q&&q.issueDate)||'');
+}
+function needsFollowUp(q){
+  if(!q||(q.type||'quote')!=='quote') return false;
+  if(effectiveStatus(q)!=='sent') return false;
+  return daysSince(lastTouch(q))>=FOLLOW_DAYS;
+}
+
 function stats(){
   const all=S.quotes.filter(q=>q.type!=='invoice');
   const by={draft:0,sent:0,accepted:0,rejected:0,expired:0,archived:0};
@@ -620,6 +650,7 @@ window.Store={
   get state(){return S;}, load, save, saveNow, persist, uid, todayISO, addDays, round2,
   fmtMoney, fmtNum, fmtDate, monthKey, nextNumber, bumpCounter, computeTotals, effectiveStatus,
   newQuote, defaultItem, upsertQuote, getQuote, deleteQuote, setStatus, duplicateQuote,
+  daysSince, lastTouch, needsFollowUp, FOLLOW_DAYS,
   saveCustomer, findCustomerByName, touchCustomerFromQuote, saveProduct, bumpProductUse,
   stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState,
   get settings(){return S.settings;}, CUR
@@ -1344,6 +1375,12 @@ function viewDashboard(){
   const bars=st.months.map(x=>'<div class="bar"><div class="val">'+(x.value?m(x.value).replace(/\s/g,' '):'')+'</div><div class="fill" style="height:'+Math.round(x.value/max*100)+'%"></div><div class="cap">'+esc(x.label)+'</div></div>').join('');
   const recent=S().activity.slice(0,8).map(a=>'<div class="item"><div class="dot"></div><div><div>'+esc(a.text)+'</div><div class="muted small">'+esc(new Date(a.at).toLocaleString(lang()==='ar'?'ar-MA':'fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}))+'</div></div></div>').join('');
   const expiring=S().quotes.filter(q=>{ const s=Store.effectiveStatus(q); return (s==='sent'||s==='draft')&&q.validUntil&&q.validUntil>=Store.todayISO()&&q.validUntil<=Store.addDays(Store.todayISO(),7); }).slice(0,5);
+  const follow=S().quotes.filter(Store.needsFollowUp).sort((a,b)=>Store.daysSince(Store.lastTouch(b))-Store.daysSince(Store.lastTouch(a))).slice(0,4);
+  const followCard=follow.length?('<div class="card" style="margin-bottom:16px"><div class="card-head"><h3>'+esc(t('dash.followUps'))+'</h3><div class="spacer"></div><a href="#/quotes" class="small">'+esc(t('action.see'))+'</a></div><div class="card-body" style="padding-top:2px">'+
+    follow.map(q=>'<div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--line-2)">'+
+      '<div style="min-width:0;flex:1"><a href="#/quote/'+q.id+'" style="font-weight:650">'+esc(q.number||'—')+'</a><div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><bdi>'+esc((q.customer||{}).name||'—')+'</bdi> · <bdi>'+esc(m(Store.computeTotals(q).ttc,q.currency))+'</bdi></div></div>'+
+      '<div style="flex:none;text-align:end"><div class="muted small">'+esc(t('dash.waiting',{d:Store.daysSince(Store.lastTouch(q))}))+'</div><button class="btn btn-sm btn-primary" data-act="followup" data-id="'+q.id+'" style="margin-top:5px">'+esc(t('action.followUp'))+'</button></div></div>').join('')+
+    '</div></div>'):'';
   wrap.innerHTML=
   '<div class="row" style="margin-bottom:16px"><div><h1 style="font-size:22px">'+esc(t('dash.title'))+'</h1><div class="muted">'+esc(new Date().toLocaleDateString(lang()==='ar'?'ar-MA':'fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</div></div><div class="spacer"></div>'+
     '<button class="btn" data-act="new">'+esc(t('action.newQuote'))+'</button></div>'+
@@ -1353,6 +1390,7 @@ function viewDashboard(){
     kpi(t('dash.acceptedValue'),'<span class="sm">'+m(st.acceptedValue)+'</span>')+
     kpi(t('dash.conversion'),st.conv+'%')+
   '</div>'+
+  followCard+
   '<div class="grid g2" style="margin-bottom:16px">'+
     '<div class="card"><div class="card-head"><h3>'+esc(t('dash.monthly'))+'</h3></div><div class="card-body"><div class="bar-chart">'+bars+'</div></div></div>'+
     '<div class="card"><div class="card-head"><h3>'+esc(t('dash.byStatus'))+'</h3></div><div class="card-body" style="display:flex;flex-direction:column;gap:8px">'+
@@ -1901,8 +1939,8 @@ function editorHTML(){
       '<div class="panel-body" style="padding-top:0"><button class="btn btn-primary btn-block" data-act="preview">'+esc(t('action.preview'))+'</button>'+
       '<div class="row" style="margin-top:8px;gap:6px"><button class="btn btn-sm" data-act="pdf" style="flex:1">PDF</button><button class="btn btn-sm" data-act="print" style="flex:1">'+esc(t('action.print'))+'</button></div>'+
       '<div class="row" style="margin-top:6px;gap:6px"><button class="btn btn-sm" data-act="whatsapp" style="flex:1">WhatsApp</button><button class="btn btn-sm" data-act="email" style="flex:1">E-mail</button></div>'+
-      '<div class="row" style="margin-top:6px;gap:6px"><button class="btn btn-sm" data-act="share" style="flex:1">'+esc(t('action.share'))+'</button><button class="btn btn-sm" data-act="duplicate" style="flex:1">'+esc(t('action.duplicate'))+'</button></div>'+
-      '<div class="row" style="margin-top:6px;gap:6px"><button class="btn btn-sm" data-act="to-invoice" style="flex:1">'+esc(t('action.invoice'))+'</button><button class="btn btn-sm btn-danger" data-act="delete">✕</button></div>'+
+      '<div class="row" style="margin-top:6px;gap:6px"><button class="btn btn-sm btn-accent" data-act="followup" style="flex:1">'+esc(t('action.followUp'))+'</button><button class="btn btn-sm" data-act="share" style="flex:1">'+esc(t('action.share'))+'</button></div>'+
+      '<div class="row" style="margin-top:6px;gap:6px"><button class="btn btn-sm" data-act="duplicate" style="flex:1">'+esc(t('action.duplicate'))+'</button><button class="btn btn-sm" data-act="to-invoice" style="flex:1">'+esc(t('action.invoice'))+'</button><button class="btn btn-sm btn-danger" data-act="delete">✕</button></div>'+
       '</div></div>'+
     '<div class="panel"><div class="panel-head"><h3>'+esc(t('edit.template'))+'</h3><div class="spacer"></div><a href="#/templates" class="small">'+esc(t('action.see'))+'</a></div>'+
       '<div class="panel-body" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+tplList+'</div></div>'+
@@ -2319,6 +2357,52 @@ const {toast,modal,confirmBox,esc,m,$,$$,lang,S}=UI;
 const t=I18N.t;
 const A=()=>window.EditorActions;
 
+/* ---- follow-up (relance): a ready message in the quote's own language ---- */
+function followUpText(q){
+  const L=q.lang||'fr';
+  const c=q.customer||{};
+  const tot=Store.computeTotals(q);
+  const name=String(c.name||'').trim();
+  const hello=name?I18N.tl(L,'fu.hello',{c:name}):I18N.tl(L,'fu.helloSir');
+  const body=I18N.tl(L,'fu.body',{
+    n:q.number||'',
+    d:Store.fmtDate(q.issueDate,L),
+    t:Store.fmtMoney(tot.ttc,q.currency,L),
+    v:Store.fmtDate(q.validUntil||Store.addDays(q.issueDate,30),L),
+    s:(q.company||{}).name||''
+  });
+  return (hello+'\n\n'+body).replace(/\s+$/,'');
+}
+function recordFollowUp(q,ch){
+  q.followUps=(q.followUps||[]).concat([{at:new Date().toISOString(),ch:ch}]);
+  q.updatedAt=new Date().toISOString();
+  Store.save();
+  Store.logActivity('followup',t('action.followUp')+' · '+(q.number||''),{id:q.id});
+  if(location.hash.indexOf('#/quote/')!==0) UI.render();
+}
+function followUpModal(q){
+  const txt=followUpText(q);
+  const hist=(q.followUps||[]);
+  const lastTxt=hist.length?t('fu.last',{d:Store.fmtDate(String(hist[hist.length-1].at||'').slice(0,10),lang())}):t('fu.none');
+  const phone=String((q.customer||{}).phone||'').replace(/[^\d+]/g,'').replace(/^\+/,'');
+  modal({
+    title:t('fu.title',{n:q.number||''}),
+    bodyHTML:'<div class="field"><label>'+esc(t('fu.hint'))+'</label><textarea id="fu-text" rows="11" dir="auto" style="font-size:13.5px;line-height:1.55">'+esc(txt)+'</textarea></div>'+
+      '<div class="muted small" style="margin-top:8px">'+esc(lastTxt)+'</div>',
+    footHTML:'<button class="btn" data-fu="close">'+esc(t('action.close'))+'</button><button class="btn" data-fu="copy">'+esc(t('fu.copy'))+'</button><button class="btn btn-primary" data-fu="wa">WhatsApp</button>',
+    onMount:(root,close)=>{
+      const ta=root.querySelector('#fu-text');
+      root.addEventListener('click',async e=>{
+        const b=e.target.closest('[data-fu]'); if(!b) return;
+        const act=b.dataset.fu, text=(ta&&ta.value)||txt;
+        if(act==='close'){ close(); return; }
+        if(act==='copy'){ try{ await navigator.clipboard.writeText(text); }catch(err){} recordFollowUp(q,'copy'); close(); toast(t('fu.sent'),'ok'); return; }
+        if(act==='wa'){ window.open('https://wa.me/'+(phone?phone:'')+'?text='+encodeURIComponent(text),'_blank'); recordFollowUp(q,'whatsapp'); close(); toast(t('fu.sent'),'ok'); }
+      });
+    }
+  });
+}
+
 function bindShell(){
   $$('#lang-switch button, #lang-switch-m button').forEach(b=>b.addEventListener('click',()=>UI.setLang(b.dataset.lang)));
   $('#btn-menu').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
@@ -2345,6 +2429,12 @@ document.addEventListener('click',e=>{
     'whatsapp':()=>ed.whatsapp(),
     'email':()=>ed.email(),
     'share':()=>ed.share(),
+    'followup':()=>{
+      let id=el.dataset.id;
+      if(!id){ if(window.EditorActions) EditorActions.save(true); const w=window.Editor&&Editor.q(); id=w&&w.id; }
+      const q=id?Store.getQuote(id):null;
+      if(q) followUpModal(q);
+    },
     'duplicate':()=>ed.duplicate(),
     'delete':()=>ed.del(),
     'to-invoice':()=>ed.toInvoice(),
