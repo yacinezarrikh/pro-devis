@@ -97,7 +97,8 @@ const D = {
 'fu.hint':['Message prêt pour le client, dans la langue du devis. Modifiez-le si besoin, puis envoyez-le ou copiez-le.','الرسالة واجدة للزبون بلغة العرض. عدلها إلا بغيت، من بعد صيفطها ولا كوبيها.','Message ready for the customer, in the quote language. Edit it if you like, then send or copy it.'],
 'fu.hello':['Bonjour {c},','مرحبا {c}،','Hello {c},'],
 'fu.helloSir':['Bonjour,','مرحبا،','Hello,'],
-'fu.body':['Je reviens vers vous au sujet du devis {n} du {d} d\'un montant de {t}, sans réponse pour le moment. Il reste valable jusqu\'au {v}.\n\nSouhaitez-vous que nous en parlions ? Je peux ajuster les quantités ou le budget.\n\nCordialement,\n{s}','كنرجع ليك بخصوص عرض السعر {n} بتاريخ {d} بمبلغ {t}، ما توصلت بجواب حتى دابا. باقي صالح حتى {v}.\n\nواش تحب نهدرو عليه؟ نقدر نعدل الكميات ولا الميزانية.\n\nتحياتي،\n{s}','I am following up on quote {n} dated {d} for {t}, which I have not heard back on yet. It stays valid until {v}.\n\nWould you like to talk it over? I can adjust the quantities or the budget.\n\nBest regards,\n{s}'],
+'fu.body':['Je reviens vers vous au sujet du devis {n} du {d} d\'un montant de {t}, sans réponse pour le moment. Il reste valable jusqu\'au {v}.\n\nSouhaitez-vous que nous en parlions ? Je peux ajuster les quantités ou le budget.','كنرجع ليك بخصوص عرض السعر {n} بتاريخ {d} بمبلغ {t}، ما توصلت بجواب حتى دابا. باقي صالح حتى {v}.\n\nواش تحب نهدرو عليه؟ نقدر نعدل الكميات ولا الميزانية.','I am following up on quote {n} dated {d} for {t}, which I have not heard back on yet. It stays valid until {v}.\n\nWould you like to talk it over? I can adjust the quantities or the budget.'],
+'fu.sign':['Cordialement,\n{s}','تحياتي،\n{s}','Best regards,\n{s}'],
 'fu.copy':['Copier','نسخ','Copy'],
 'fu.last':['Dernière relance : {d}','آخر متابعة: {d}','Last follow-up: {d}'],
 'fu.none':['Jamais relancé','ما تدارت حتى متابعة','Never followed up'],
@@ -2402,10 +2403,11 @@ function followUpText(q){
     n:q.number||'',
     d:Store.fmtDate(q.issueDate,L),
     t:Store.fmtMoney(tot.ttc,q.currency,L),
-    v:Store.fmtDate(q.validUntil||Store.addDays(q.issueDate,30),L),
-    s:(q.company||{}).name||''
+    v:Store.fmtDate(q.validUntil||Store.addDays(q.issueDate,30),L)
   });
-  return (hello+'\n\n'+body).replace(/\s+$/,'');
+  const signName=String((q.company||{}).name||'').trim();
+  const sign=signName?I18N.tl(L,'fu.sign',{s:signName}):'';
+  return (hello+'\n\n'+body+(sign?'\n\n'+sign:'')).replace(/\s+$/,'');
 }
 function recordFollowUp(q,ch){
   q.followUps=(q.followUps||[]).concat([{at:new Date().toISOString(),ch:ch}]);
