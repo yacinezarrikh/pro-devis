@@ -1085,8 +1085,18 @@ function fileName(q){
   const c=((q.customer&&q.customer.name)||'').replace(/[^\w\-]+/g,'-').replace(/^-+|-+$/g,'');
   return (n+(c?'-'+c:'')).replace(/-+/g,'-').toLowerCase()+'.pdf';
 }
+async function inlineStyles(){
+  if(document.getElementById('pd-inline-css')) return;
+  try{
+    const r=await fetch('app.css',{cache:'force-cache'});
+    if(!r||!r.ok) return;
+    const t=await r.text();
+    const st=document.createElement('style'); st.id='pd-inline-css'; st.textContent=t; document.head.appendChild(st);
+  }catch(e){}
+}
 async function download(q){
   if(typeof html2canvas!=='function'||!window.jspdf) throw new Error('lib');
+  await inlineStyles();
   const {host,pages}=Doc.renderFull(q);
   try{
     const {jsPDF}=window.jspdf;
