@@ -1233,11 +1233,15 @@ function render(){
   if(fn) root.appendChild(fn(current.param)); else root.appendChild(document.createElement('div'));
   applyDir();
 }
+function applyI18n(){
+  $$('[data-i18n]').forEach(el=>{ const k=el.dataset.i18n; const s=I18N.t(k); if(s&&s!==k) el.textContent=s; });
+}
 function applyDir(){
   const l=lang();
   document.documentElement.lang=l;
   document.documentElement.dir=l==='ar'?'rtl':'ltr';
   $$('.lang-switch button').forEach(b=>b.classList.toggle('active',b.dataset.lang===l));
+  applyI18n();
 }
 function setLang(l){
   const prev=I18N.getLang();
