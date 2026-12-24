@@ -489,9 +489,10 @@ function newQuote(){
     createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), history:[]
   };
 }
+const LEGACY_TERMS={'payment':['Paiement à 30 jours. Acompte de 30% à la commande, solde à la livraison.'],'delivery':[]};
 function defaultTerms(kind,lang,custom){
-  const shipped=I18N.tl('fr','terms.'+kind+'.default');
-  if(custom&&custom.trim()&&custom.trim()!==shipped) return custom;
+  const known=['fr','ar','en'].map(l=>I18N.tl(l,'terms.'+kind+'.default')).concat(LEGACY_TERMS[kind]||[]);
+  if(custom&&custom.trim()&&known.indexOf(custom.trim())<0) return custom;
   return I18N.tl(lang||'fr','terms.'+kind+'.default');
 }
 function defaultItem(){ return {id:uid(),ref:'',description:'',qty:1,unit:'u',price:0,discount:0,vat:Number(S.settings.defaults.vat)||20}; }
@@ -2058,7 +2059,8 @@ function syncTermsToLang(prevLang,newLang){
   ['payment','delivery'].forEach(kind=>{
     const key=kind==='payment'?'paymentTerms':'deliveryTerms';
     const cur=(q[key]||'').trim();
-    const isDefault=['fr','ar','en'].some(l=>cur===''||cur===I18N.tl(l,'terms.'+kind+'.default'));
+    const known=['fr','ar','en'].map(l=>I18N.tl(l,'terms.'+kind+'.default')).concat(kind==='payment'?['Paiement à 30 jours. Acompte de 30% à la commande, solde à la livraison.']:[]);
+    const isDefault=cur===''||known.indexOf(cur)>=0;
     if(isDefault) q[key]=I18N.tl(newLang,'terms.'+kind+'.default');
   });
 }
