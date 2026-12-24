@@ -877,7 +877,12 @@ function buildPages(q,opts){
   const L=q.lang||'fr', cur=q.currency||'MAD';
   const tot=computeTotals(q);
   const pages=[];
-  const mk=()=>{ const p=newPage(q,opts); pages.push(p); return p; };
+  /* measuring stage: pages must be attached to the document or scrollHeight is 0
+     and every row "fits" (long quotes then overflow a single page) */
+  const stage=el('div');
+  stage.style.cssText='position:fixed;left:-20000px;top:0;width:'+PAGE_W+'px;visibility:hidden;pointer-events:none';
+  document.body.appendChild(stage);
+  const mk=()=>{ const p=newPage(q,opts); stage.appendChild(p.page); pages.push(p); return p; };
   let cur_p=mk();
 
   const foot=()=>{
@@ -886,11 +891,19 @@ function buildPages(q,opts){
         '<div>'+esc(q.number||'')+' · '+esc(I18N.tl(L,'doc.page',{p:i+1,t:pages.length}))+'</div>';
     });
   };
+  /* .d-body is a flex column with a fixed height, so its children shrink instead of
+     overflowing: scrollHeight never grows. Measure the natural content height instead. */
+  const contentH=(body)=>{
+    const h0=body.style.height, f0=body.style.flex;
+    body.style.height='auto'; body.style.flex='none';
+    const h=body.scrollHeight;
+    body.style.height=h0; body.style.flex=f0;
+    return h-(PAD_TOP+PAD_BOT);
+  };
   const fits=(node,parent)=>{
     const host=parent||cur_p.body;
     host.appendChild(node);
-    const h=cur_p.body.scrollHeight;
-    if(h>BODY_H+1){ host.removeChild(node); return false; }
+    if(contentH(cur_p.body)>BODY_H+1){ host.removeChild(node); return false; }
     return true;
   };
   const push=(node,allowEmptyPage)=>{
@@ -916,7 +929,18 @@ function buildPages(q,opts){
   (q.sections||[]).forEach((sec,si)=>{
     const items=(sec.items||[]).filter(it=>(it.description||'').trim()||Number(it.price));
     if(!items.length&&!(sec.name||'').trim()) return;
-    if((sec.name||'').trim()) addRow(secRow(L,sec.name));
+    if((sec.name||'').trim()){
+      const head=secRow(L,sec.name);
+      if(!fits(head,tbody)){ cur_p=mk(); newTableOn(cur_p); tbody.appendChild(head); }
+      /* never leave a section title alone at the bottom of a page */
+      if(items.length){
+        const probe=rowEl(L,items[0],cur);
+        if(!fits(probe,tbody)){
+          tbody.removeChild(head);
+          cur_p=mk(); newTableOn(cur_p); tbody.appendChild(head);
+        } else { tbody.removeChild(probe); }
+      }
+    }
     items.forEach(it=>{ addRow(rowEl(L,it,cur)); });
     if((sec.name||'').trim() && items.length){
       const sub=round2(items.reduce((s,i)=>s+(i._net||0),0));
@@ -932,6 +956,7 @@ function buildPages(q,opts){
   const sign=signBlock(q,L);
   if(!fits(sign)){ cur_p=mk(); cur_p.body.appendChild(sign); }
   foot();
+  stage.parentNode&&stage.parentNode.removeChild(stage);
   return pages;
 }
 
@@ -2142,6 +2167,7 @@ function pickProduct(){
       root.addEventListener('click',e=>{
         const b=e.target.closest('[data-pick]'); if(!b) return;
         const p=S().products.find(x=>x.id===b.dataset.pick);
+        if(!p) return;
         const q=Editor.q();
         const item={id:Store.uid(),ref:p.ref||'',description:p.description||p.name,qty:1,unit:p.unit||'u',price:Number(p.price)||0,discount:0,vat:Number(p.vat)||0};
         const sec=(q.sections||[])[0]||{items:[]};
