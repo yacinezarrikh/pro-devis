@@ -1187,7 +1187,9 @@ const DEFAULT_MODEL='gemini-3.1-flash-lite';
 async function gemini(prompt){
   const s=Store.settings.gemini;
   if(!s.key) return null;
-  const url='https://generativelanguage.googleapis.com/v1beta/models/'+(s.model||DEFAULT_MODEL)+':generateContent';
+  /* older saved settings may still name a retired model */
+  const model=(function(){const m=(s.model||'').trim(); return (!m||/^gemini-(1|2)\./.test(m))?DEFAULT_MODEL:m;})();
+  const url='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent';
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':s.key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.3,maxOutputTokens:800}})});
   if(!r.ok) throw new Error('gemini '+r.status);
   const j=await r.json();
