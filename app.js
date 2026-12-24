@@ -1660,9 +1660,10 @@ function fld(path,label,opts){
   const v=getPath(W,path);
   const type=opts.type||'text';
   const cls=opts.full?' style="grid-column:1/-1"':'';
-  if(type==='textarea') return '<div class="field"'+cls+'><label>'+esc(label)+'</label><textarea data-bind="'+path+'" rows="'+(opts.rows||3)+'" placeholder="'+esc(opts.ph||'')+'">'+esc(v||'')+'</textarea></div>';
-  if(type==='select') return '<div class="field"'+cls+'><label>'+esc(label)+'</label><select data-bind="'+path+'">'+opts.options.map(o=>'<option value="'+esc(o[0])+'"'+(String(v)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></div>';
-  return '<div class="field"'+cls+'><label>'+esc(label)+'</label><input data-bind="'+path+'" type="'+type+'"'+(opts.step?' step="'+opts.step+'"':'')+' value="'+esc(v==null?'':v)+'" placeholder="'+esc(opts.ph||'')+'"></div>';
+  const id='f_'+path.replace(/\./g,'_');
+  if(type==='textarea') return '<div class="field"'+cls+'><label for="'+id+'">'+esc(label)+'</label><textarea id="'+id+'" data-bind="'+path+'" rows="'+(opts.rows||3)+'" placeholder="'+esc(opts.ph||'')+'">'+esc(v||'')+'</textarea></div>';
+  if(type==='select') return '<div class="field"'+cls+'><label for="'+id+'">'+esc(label)+'</label><select id="'+id+'" data-bind="'+path+'">'+opts.options.map(o=>'<option value="'+esc(o[0])+'"'+(String(v)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></div>';
+  return '<div class="field"'+cls+'><label for="'+id+'">'+esc(label)+'</label><input id="'+id+'" data-bind="'+path+'" type="'+type+'"'+(opts.step?' step="'+opts.step+'"':'')+' value="'+esc(v==null?'':v)+'" placeholder="'+esc(opts.ph||'')+'"></div>';
 }
 const UNIT_OPTS=[['u',t('unit.piece')],['m2',t('unit.m2')],['ml',t('unit.ml')],['hour',t('unit.hour')],['day',t('unit.day')],['kg',t('unit.kg')],['lot',t('unit.lot')],['forfait',t('unit.forfait')],['month',t('unit.month')]];
 const CURR_OPTS=Store.CUR.map(c=>[c[0],c[0]]);
