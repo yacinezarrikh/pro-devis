@@ -102,6 +102,7 @@ const D = {
 'fu.copy':['Copier','نسخ','Copy'],
 'fu.last':['Dernière relance : {d}','آخر متابعة: {d}','Last follow-up: {d}'],
 'fu.none':['Jamais relancé','ما تدارت حتى متابعة','Never followed up'],
+'fu.next':['Prochaine relance : {d}','المتابعة الجاية: {d}','Next follow-up: {d}'],
 'fu.sent':['Relance enregistrée','تم تسجيل المتابعة','Follow-up recorded'],
 'quotes.title':['Devis','عروض الأسعار','Quotes'],
 'quotes.emptyTitle':['Aucun devis','لا يوجد عرض سعر','No quotes'],
@@ -242,6 +243,7 @@ const D = {
 'set.newSyncIdAsk':['Générer un nouvel identifiant ? Les appareils qui gardent l\'ancien ne verront plus ces données.','توليد معرف جديد؟ الأجهزة التي تحتفظ بالقديم لن ترى هذه البيانات.','Generate a new ID? Devices keeping the old one will no longer see this data.'],
 'set.newSyncIdDone':['Nouvel identifiant créé','تم إنشاء معرف جديد','New ID created'],
 'set.syncNow':['Synchroniser','مزامنة','Sync now'],
+'set.syncPulled':['Données récupérées depuis le cloud','تم استرجاع البيانات من السحابة','Data restored from the cloud'],
 'set.syncDone':['Synchronisé','تمت المزامنة','Synced'],'set.supabaseConnected':['Connecté','مربوط','Connected'],
 'set.geminiKey':['Clé API Gemini','مفتاح Gemini','Gemini API key'],
 'set.geminiHint':['Sans clé, l\'assistant utilise le moteur local (gratuit, hors ligne). Avec une clé, il passe au modèle Google Gemini. La clé reste sur cet appareil.','بلا مفتاح، المساعد يستعمل المحرك المحلي (مجاني). مع مفتاح، ينتقل إلى نموذج Google Gemini. المفتاح يبقى على هذا الجهاز.','Without a key the assistant uses the local engine (free, offline). With a key it uses Google Gemini. The key stays on this device.'],
@@ -409,6 +411,10 @@ function load(){
       if(!S.settings.supabase.key) S.settings.supabase.key=sbDef.key;
     }
   }catch(e){ console.warn('load failed',e); }
+  /* repair catalogues written by the old save path: every article needs its own id */
+  let repaired=false;
+  (S.products||[]).forEach(p=>{ if(!p.id){ p.id=uid(); repaired=true; } });
+  if(repaired){ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} }
   return S;
 }
 function deepMerge(base,extra){
@@ -438,8 +444,17 @@ function sbHeaders(extra){
   const sb=S.settings.supabase;
   return Object.assign({'apikey':sb.key,'Authorization':'Bearer '+sb.key,'x-sync-key':sb.syncId},extra||{});
 }
+function stateEmpty(st){
+  const s=st||S;
+  return !(((s.quotes||[]).length)||((s.customers||[]).length)||((s.products||[]).length));
+}
 async function pushRemote(){
   if(!remoteReady()) return false;
+  /* a device that just connected has nothing yet: never overwrite a row that holds data */
+  if(stateEmpty(S)){
+    const row=await pullRemote();
+    if(row&&row.state&&!stateEmpty(row.state)) return false;
+  }
   const u=S.settings.supabase.url.replace(/\/$/,'');
   try{
     const r=await fetch(u+'/rest/v1/app_state',{method:'POST',headers:sbHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:S.settings.supabase.syncId,state:S,updated_at:new Date().toISOString()})});
@@ -456,6 +471,22 @@ async function pullRemote(){
     if(Array.isArray(j)&&j[0]&&j[0].state){ remote=true; return j[0]; }
     remote=true; return null;
   }catch(e){ remote=false; return null; }
+}
+async function syncWithCloud(){
+  if(!remoteReady()) return {action:'none',reason:'not connected'};
+  const row=await pullRemote();
+  const rs=row&&row.state?row.state:null;
+  if(rs){
+    const remoteHas=!stateEmpty(rs), localHas=!stateEmpty(S);
+    const remoteNewer=String(row.updated_at||'')>String(S.savedAt||'');
+    if(remoteHas&&!localHas){ applyRemote(rs); return {action:'pulled',reason:'local empty'}; }
+    if(!remoteHas&&localHas){ return {action:(await pushRemote())?'pushed':'error',reason:'remote empty'}; }
+    if(remoteHas&&localHas&&remoteNewer){ applyRemote(rs); return {action:'pulled',reason:'remote newer'}; }
+    if(localHas){ return {action:(await pushRemote())?'pushed':'error',reason:'local newer'}; }
+    return {action:'none',reason:'both empty'};
+  }
+  if(!stateEmpty(S)) return {action:(await pushRemote())?'pushed':'error',reason:'no remote row'};
+  return {action:'none',reason:'nothing to sync yet'};
 }
 function applyRemote(remoteState){
   if(!remoteState||typeof remoteState!=='object') return false;
@@ -609,9 +640,11 @@ function touchCustomerFromQuote(q){
   if(ex) saveCustomer(Object.assign({id:ex.id},rec)); else saveCustomer(rec);
 }
 function saveProduct(data){
-  const i=S.products.findIndex(p=>p.id===data.id);
-  if(i>=0) S.products[i]=Object.assign(S.products[i],data);
-  else S.products.unshift(Object.assign({id:uid(),createdAt:new Date().toISOString(),uses:0},data));
+  const d=Object.assign({},data);
+  if(!d.id) delete d.id;                       /* a new article never inherits another id */
+  const i=d.id?S.products.findIndex(p=>p.id===d.id):-1;
+  if(i>=0) S.products[i]=Object.assign(S.products[i],d);
+  else S.products.unshift(Object.assign({id:uid(),createdAt:new Date().toISOString(),uses:0},d));
   save();
 }
 function bumpProductUse(ref){
@@ -633,6 +666,7 @@ function lastTouch(q){
 function needsFollowUp(q){
   if(!q||(q.type||'quote')!=='quote') return false;
   if(effectiveStatus(q)!=='sent') return false;
+  if(q.nextFollowUp) return todayISO()>=q.nextFollowUp;
   return daysSince(lastTouch(q))>=FOLLOW_DAYS;
 }
 
@@ -668,7 +702,7 @@ window.Store={
   newQuote, defaultItem, upsertQuote, getQuote, deleteQuote, setStatus, duplicateQuote,
   daysSince, lastTouch, needsFollowUp, FOLLOW_DAYS,
   saveCustomer, findCustomerByName, touchCustomerFromQuote, saveProduct, bumpProductUse,
-  stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState,
+  stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud,
   get settings(){return S.settings;}, CUR
 };
 })();
@@ -697,7 +731,12 @@ const FR_T=['','','vingt','trente','quarante','cinquante','soixante','soixante-d
 function frBelow100(n){
   if(n<20) return FR_U[n];
   const t=Math.floor(n/10),u=n%10;
-  if(t===7||t===9){ return FR_T[t]+(u===1&&t===7?'-et-onze':'-'+FR_U[10+u]); }
+  if(t===7||t===9){
+    const base=(t===7?'soixante':'quatre-vingt');
+    if(u===0) return base+'-dix';
+    if(t===7&&u===1) return 'soixante-et-onze';
+    return base+'-'+FR_U[10+u];
+  }
   if(u===0) return FR_T[t]+(t===8?'s':'');
   if(u===1&&(t===2||t===3||t===4||t===5||t===6)) return FR_T[t]+'-et-un';
   return FR_T[t]+'-'+FR_U[u];
@@ -742,10 +781,16 @@ function arBelow1000(n){
   const h=Math.floor(n/100),r=n%100;
   return AR_H[h]+(r?' و'+arBelow100(r):'');
 }
+function arScale(c,name){
+  if(c===1) return name;
+  if(c===2) return name==='ألف'?'ألفان':'مليونان';
+  if(c<=10) return arBelow1000(c)+' '+(name==='ألف'?'آلاف':'ملايين');
+  return arBelow1000(c)+' '+name;
+}
 function arWords(n){
   n=Math.round(n); if(n===0) return 'صفر';
   const parts=[]; const scales=[[1000000,'مليون'],[1000,'ألف']];
-  for(const [val,name] of scales){ if(n>=val){ const c=Math.floor(n/val); n=n%val; parts.push(arBelow1000(c)+' '+name); } }
+  for(const [val,name] of scales){ if(n>=val){ const c=Math.floor(n/val); n=n%val; parts.push(arScale(c,name)); } }
   if(n>0) parts.push(arBelow1000(n));
   return parts.join(' و');
 }
@@ -798,10 +843,11 @@ function newPage(q,opts){
   page.appendChild(foot);
   return {page,body,foot};
 }
+const ltr=s=>'<bdi dir="ltr">'+esc(s)+'</bdi>';
 function coLines(co,L){
   const out=[];
   if(co.address) out.push(esc(co.address).replace(/\n/g,' · '));
-  const c=[co.phone,co.email,co.website].filter(Boolean).map(esc).join(' · ');
+  const c=[co.phone?ltr(co.phone):'',co.email?ltr(co.email):'',co.website?ltr(co.website):''].filter(Boolean).join(' · ');
   if(c) out.push(c);
   const legal=[];
   if(co.ice) legal.push('ICE : '+esc(co.ice));
@@ -847,7 +893,7 @@ function partiesBlock(q,L){
   const lines=[];
   if(c.company) lines.push(esc(c.company));
   if(c.address) lines.push(esc(c.address).replace(/\n/g,'<br>'));
-  const ct=[c.phone,c.email].filter(Boolean).map(esc).join(' · ');
+  const ct=[c.phone?ltr(c.phone):'',c.email?ltr(c.email):''].filter(Boolean).join(' · ');
   if(ct) lines.push(ct);
   const ids=[];
   if(c.taxId) ids.push(I18N.tl(L,'edit.taxId')+' : '+esc(c.taxId));
@@ -860,7 +906,7 @@ function partiesBlock(q,L){
   b2.appendChild(el('div','k',I18N.tl(L,'doc.from')));
   b2.appendChild(el('div','nm',esc((q.company||{}).name||'—')));
   const l2=[];
-  if(q.company&&q.company.phone) l2.push(esc(q.company.phone));
+  if(q.company&&q.company.phone) l2.push(ltr(q.company.phone));
   if(q.company&&q.company.email) l2.push(esc(q.company.email));
   if(q.paymentTerms) l2.push(I18N.tl(L,'doc.payment')+' : '+esc(q.paymentTerms));
   if(q.deliveryTerms) l2.push(I18N.tl(L,'doc.delivery')+' : '+esc(q.deliveryTerms));
@@ -1285,7 +1331,26 @@ async function aiParse(text,lang){
       const out=await gemini(sys+'\n\nDescription:\n'+text);
       if(out){
         const m=out.match(/\[[\s\S]*\]/);
-        if(m){ const arr=JSON.parse(m[0]); return arr.map(x=>({ref:x.ref||'',description:x.description||'',qty:Number(x.qty)||1,unit:x.unit||'u',price:0,discount:0,vat:Number(Store.settings.defaults.vat)||20})); }
+        if(m){
+          const arr=JSON.parse(m[0]);
+          return arr.map(x=>{
+            const u=String(x.unit||'').trim();
+            const it={ref:x.ref||'',description:x.description||'',qty:Number(x.qty)||1,
+              unit:UNITS[norm(u)]||u||'u',unitTyped:!!u,price:null,needsPrice:true,discount:0,
+              vat:Number(Store.settings.defaults.vat)||20};
+            /* the model does not know his catalogue: fill the price here, like the local engine */
+            const p=findCatalog(it.description);
+            if(p){
+              const price=Number(p.price);
+              it.ref=p.ref||it.ref; it.catalog=p.name;
+              it.price=(isFinite(price)&&price>0)?price:null;
+              it.needsPrice=!(isFinite(price)&&price>0);
+              if(p.vat!==undefined&&p.vat!==null&&p.vat!=='') it.vat=Number(p.vat);
+              if(p.unit&&!it.unitTyped) it.unit=p.unit;
+            }
+            return it;
+          });
+        }
       }
     }catch(e){ console.warn('gemini fallback',e); }
   }
@@ -1352,7 +1417,18 @@ function matchProduct(desc,products){
   });
   return bestScore>=55?best:null;
 }
-window.AI={parseText,improve,translate,missing,structure,aiParse,aiImprove,aiTranslate,keyText,matchProduct,hasGemini:()=>!!Store.settings.gemini.key};
+function findCatalog(desc){
+  const list=(Store.state.products||[]).filter(p=>(p.name||'').trim());
+  if(!list.length) return null;
+  let p=matchProduct(desc,list);
+  if(p) return p;
+  for(const l of ['fr','ar','en']){
+    const tr=translate(desc,l);
+    if(tr&&tr!==desc){ p=matchProduct(tr,list); if(p) return p; }
+  }
+  return null;
+}
+window.AI={parseText,improve,translate,missing,structure,aiParse,aiImprove,aiTranslate,keyText,matchProduct,findCatalog,hasGemini:()=>!!Store.settings.gemini.key};
 })();
 /* ui — shell, router, dashboard, quote list */
 (function(){
@@ -1847,10 +1923,9 @@ async function sbConnect(){
   if(st.supabase.url&&st.supabase.key&&!st.supabase.syncId){ st.supabase.syncId=Store.newSyncId(); }
   Store.saveNow();
   if(!st.supabase.url||!st.supabase.key){ toast(t('set.storage'),''); return; }
-  const row=await Store.pullRemote();
-  if(row&&row.state&&(row.updated_at||'')>(S().savedAt||'')) Store.applyRemote(row.state);
-  const ok=await Store.pushRemote();
-  toast(ok?t('set.supabaseConnected'):t('set.storage'),ok?'ok':'err');
+  const res=await Store.syncWithCloud();
+  const ok=res.action!=='error';
+  toast(ok?(res.action==='pulled'?t('set.syncPulled'):t('set.supabaseConnected')):t('set.storage'),ok?'ok':'err');
   UI.render();
 }
 async function sbNewSyncId(){
@@ -1862,10 +1937,9 @@ async function sbNewSyncId(){
 async function sbSyncNow(){
   const st=S().settings;
   if(!Store.remoteReady()){ toast(t('set.storage'),''); return; }
-  const row=await Store.pullRemote();
-  if(row&&row.state&&(row.updated_at||'')>(S().savedAt||'')) Store.applyRemote(row.state);
-  const ok=await Store.pushRemote();
-  toast(ok?t('set.syncDone'):t('set.storage'),ok?'ok':'err');
+  const res=await Store.syncWithCloud();
+  const ok=res.action!=='error';
+  toast(ok?(res.action==='pulled'?t('set.syncPulled'):t('set.syncDone')):t('set.storage'),ok?'ok':'err');
   UI.render();
 }
 
@@ -1946,7 +2020,7 @@ function lineRow(secIdx,itIdx,it){
       '<button class="del" data-act="ai-improve" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('ai.improve'))+'">✦</button>'+
       '<button class="del" data-act="line-up" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.moveUp'))+'">▲</button>'+
       '<button class="del" data-act="line-down" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.moveDown'))+'">▼</button>'+
-      '<button class="del" data-act="line-del" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.deleteLine'))+'">✕</button>'+
+      '<button class="del" data-act="line-del" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.deleteLine'))+'" style="min-width:26px;font-size:14px">✕</button>'+
     '</div></div>';
 }
 function linesHTML(){
@@ -2144,8 +2218,10 @@ function bindInputs(root){
   root.addEventListener('change',e=>{
     const el=e.target.closest('[data-bind]'); if(!el) return;
     const path=el.dataset.bind;
+    const prevLang=path==='lang'?W.lang:null;
     setPath(W,path,el.value);
     markDirty();
+    if(path==='lang'&&prevLang&&prevLang!==el.value&&window.EditorActions&&EditorActions.syncTermsToLang) EditorActions.syncTermsToLang(prevLang,el.value);
     if(path==='lang'||path==='currency'||path==='template'){ /* re-render totals + preview */ refreshTotals(); }
   });
 }
@@ -2317,8 +2393,13 @@ function lineAdd(si){
   q.sections[si].items.push(Store.defaultItem());
   Editor.rerenderLines(); Editor.markDirty();
 }
-function lineDel(si,ii){
+async function lineDel(si,ii){
   const q=Editor.q();
+  const it=((q.sections[si]||{}).items||[])[ii];
+  if(it&&(String(it.description||'').trim()||Number(it.price)>0)){
+    const ok=await confirmBox(t('edit.deleteLine')+' ?');
+    if(!ok) return;
+  }
   q.sections[si].items.splice(ii,1);
   if(!q.sections[si].items.length) q.sections[si].items.push(Store.defaultItem());
   Editor.rerenderLines(); Editor.markDirty();
@@ -2402,7 +2483,7 @@ async function aiParse(){
   if(!items.length){ aiOut('<div class="muted small">'+esc(t('ai.noLines'))+'</div>'); return; }
   const prods=S().products||[];
   items=items.map(it=>{
-    const p=AI.matchProduct(it.description,prods);
+    const p=AI.findCatalog(it.description);
     const price=p?Number(p.price):NaN;
     const hasPrice=isFinite(price)&&price>0;
     return Object.assign({},it,{
@@ -2512,6 +2593,7 @@ function followUpText(q){
 }
 function recordFollowUp(q,ch){
   q.followUps=(q.followUps||[]).concat([{at:new Date().toISOString(),ch:ch}]);
+  q.nextFollowUp=Store.addDays(Store.todayISO(),Store.FOLLOW_DAYS);   /* the next chase has a date */
   q.updatedAt=new Date().toISOString();
   Store.save();
   Store.logActivity('followup',t('action.followUp')+' · '+(q.number||''),{id:q.id});
@@ -2521,11 +2603,12 @@ function followUpModal(q){
   const txt=followUpText(q);
   const hist=(q.followUps||[]);
   const lastTxt=hist.length?t('fu.last',{d:Store.fmtDate(String(hist[hist.length-1].at||'').slice(0,10),lang())}):t('fu.none');
+  const nextTxt=q.nextFollowUp?(' · '+t('fu.next',{d:Store.fmtDate(q.nextFollowUp,lang())})):'';
   const phone=String((q.customer||{}).phone||'').replace(/[^\d+]/g,'').replace(/^\+/,'');
   modal({
     title:t('fu.title',{n:q.number||''}),
     bodyHTML:'<div class="field"><label>'+esc(t('fu.hint'))+'</label><textarea id="fu-text" rows="11" dir="auto" style="font-size:13.5px;line-height:1.55">'+esc(txt)+'</textarea></div>'+
-      '<div class="muted small" style="margin-top:8px">'+esc(lastTxt)+'</div>',
+      '<div class="muted small" style="margin-top:8px">'+esc(lastTxt+nextTxt)+'</div>',
     footHTML:'<button class="btn" data-fu="close">'+esc(t('action.close'))+'</button><button class="btn" data-fu="copy">'+esc(t('fu.copy'))+'</button><button class="btn btn-primary" data-fu="wa">WhatsApp</button>',
     onMount:(root,close)=>{
       const ta=root.querySelector('#fu-text');
@@ -2634,10 +2717,10 @@ function boot(){
   UI.route();
   // when the network comes back, push whatever was written offline
   window.addEventListener('online',()=>{ if(Store.remoteReady&&Store.remoteReady()) Store.pushRemote(); });
-  // pull the synced state once, and adopt it only when it is newer than this device
+  // pull before any push: a device that just connected must not overwrite the cloud row
   if(Store.remoteReady&&Store.remoteReady()){
-    Store.pullRemote().then(row=>{
-      if(row&&row.state&&(row.updated_at||'')>(S().savedAt||'')){ Store.applyRemote(row.state); UI.render(); }
+    Store.syncWithCloud().then(res=>{
+      if(res&&res.action==='pulled') UI.render();
       else if(location.hash.indexOf('settings')>=0) UI.render();   /* refresh the connected pill */
     });
   }
