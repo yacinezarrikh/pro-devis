@@ -172,6 +172,9 @@ const D = {
 'edit.documentLang':['Langue du document','لغة الوثيقة','Document language'],
 'edit.untitled':['Devis sans titre','عرض بدون عنوان','Untitled quote'],
 'edit.unsaved':['Modifications non enregistrées','تغييرات غير محفوظة','Unsaved changes'],
+'edit.draftRestored':['Brouillon non enregistré restauré','مسودة غير محفوظة تم استرجاعها','Unsaved draft restored'],
+'edit.draftDiscarded':['Brouillon ignoré','تم تجاهل المسودة','Draft discarded'],
+'action.discard':['Ignorer','تجاهل','Discard'],
 'edit.deleteLine':['Supprimer la ligne','حذف السطر','Delete line'],
 'edit.moveUp':['Monter','رفع','Move up'],
 'edit.moveDown':['Descendre','إنزال','Move down'],
@@ -1966,6 +1969,43 @@ const t=I18N.t;
 let W=null;      // working copy
 let dirty=false;
 let miniTimer=null;
+let draftTimer=null;
+let restored=false;
+const DRAFT_KEY='prodevis.drafts.v1';
+/* a draft is the working copy kept in localStorage so a reload or a closed tab
+   never costs the artisan the quote he was typing */
+function draftsAll(){ try{ const o=JSON.parse(localStorage.getItem(DRAFT_KEY)||'{}'); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
+function draftsWrite(all){ try{ localStorage.setItem(DRAFT_KEY,JSON.stringify(all)); }catch(e){} }
+function draftKeyFor(q){ return (q&&q.id&&Store.getQuote(q.id))?q.id:'new'; }
+function saveDraft(){
+  if(!W) return;
+  try{
+    const all=draftsAll();
+    all[draftKeyFor(W)]={at:new Date().toISOString(),data:clone(W)};
+    const keys=Object.keys(all).sort((a,b)=>String((all[b]||{}).at||'').localeCompare(String((all[a]||{}).at||'')));
+    keys.slice(4).forEach(k=>{ delete all[k]; });
+    draftsWrite(all);
+  }catch(e){}
+}
+function scheduleDraft(){ clearTimeout(draftTimer); draftTimer=setTimeout(saveDraft,700); }
+function clearDraft(id){
+  try{
+    const all=draftsAll();
+    Object.keys(all).forEach(k=>{
+      const d=all[k]||{};
+      if(!id||k==='new'||k===id||(d.data&&d.data.id===id)) delete all[k];
+    });
+    draftsWrite(all);
+  }catch(e){}
+}
+function draftFor(id){ const d=draftsAll()[id||'new']; return (d&&d.data)?d:null; }
+function draftHasContent(q){
+  if(!q) return false;
+  if(String((q.customer||{}).name||'').trim()) return true;
+  if(String(q.projectTitle||'').trim()) return true;
+  if(String(q.notes||'').trim()) return true;
+  return (q.sections||[]).some(s=>(s.items||[]).some(i=>String(i.description||'').trim()||Number(i.price)>0));
+}
 
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 function getPath(o,p){ return p.split('.').reduce((a,k)=>a==null?a:a[k],o); }
@@ -1976,15 +2016,23 @@ function load(param){
     if(param==='new' && !Store.getQuote(W.id)) return;
     if(param && param===W.id) return;
   }
+  restored=false;
   if(param&&param!=='new'){
     const q=Store.getQuote(param);
-    if(q){ W=clone(q); return; }
+    if(q){
+      W=clone(q);
+      const d=draftFor(W.id);
+      if(d&&d.at&&(!q.updatedAt||d.at>q.updatedAt)){ W=d.data; restored=true; dirty=true; }
+      return;
+    }
   }
   W=Store.newQuote();
   if(!W.number) W.number=Store.nextNumber('quote');
+  const d=draftFor('new');
+  if(d&&d.data&&draftHasContent(d.data)){ W=d.data; restored=true; dirty=true; }
 }
 function q(){ return W; }
-function markDirty(){ dirty=true; const el=document.querySelector('#ed-dirty'); if(el) el.style.display='inline'; }
+function markDirty(){ dirty=true; const el=document.querySelector('#ed-dirty'); if(el) el.style.display='inline'; scheduleDraft(); }
 function isDirty(){ return dirty; }
 function totals(){ return Store.computeTotals(W); }
 
@@ -2052,11 +2100,12 @@ function editorHTML(){
   '<div class="row" style="margin-bottom:14px;gap:8px">'+
     '<button class="btn btn-sm" data-act="back">← '+esc(t('action.back'))+'</button>'+
     '<div style="min-width:0"><div style="font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(W.number||t('edit.untitled'))+'</div>'+
-    '<div class="muted small" id="ed-dirty" style="display:none">'+esc(t('edit.unsaved'))+'</div></div>'+
+    '<div class="muted small" id="ed-dirty" style="display:'+(dirty?'inline':'none')+'">'+esc(t('edit.unsaved'))+'</div></div>'+
     '<div class="spacer"></div>'+
     UI.statusSelect(W)+
     '<button class="btn btn-primary" data-act="save">'+esc(t('action.save'))+'</button>'+
   '</div>'+
+  (restored?'<div class="card" style="margin-bottom:12px;padding:10px 12px;border-inline-start:3px solid var(--accent)"><div class="row" style="gap:10px;align-items:center"><div style="flex:1;min-width:0">'+esc(t('edit.draftRestored'))+'</div><button class="btn btn-sm" data-act="draft-discard">'+esc(t('action.discard'))+'</button></div></div>':'')+
   '<div class="editor">'+
   '<div class="editor-main">'+
     '<div class="panel"><div class="panel-head"><span class="step">1</span><h3>'+esc(t('edit.company'))+'</h3><div class="spacer"></div><span class="muted small">'+esc(t('set.company'))+'</span></div>'+
@@ -2227,7 +2276,10 @@ function bindInputs(root){
 }
 
 window.Editor={render,load,q,get W(){return W;},setW(v){W=v;},totals,refreshTotals,rerenderLines,rerenderCharges,markDirty,isDirty,bindInputs,
-  setDirty(v){dirty=v;},scheduleMini,getPath,setPath,clone,UNIT_OPTS,editorHTML,linesHTML,totalsHTML};
+  setDirty(v){dirty=v;},setRestored(v){restored=!!v;},saveDraft,scheduleDraft,clearDraft,getRestored(){return restored;},scheduleMini,getPath,setPath,clone,UNIT_OPTS,editorHTML,linesHTML,totalsHTML};
+/* the tab going to the background is how a phone loses a half-typed quote */
+window.addEventListener('pagehide',()=>{ if(dirty&&W) saveDraft(); });
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'&&dirty&&W) saveDraft(); });
 })();
 /* editor2 — editor actions, preview, sharing, AI */
 (function(){
@@ -2253,6 +2305,7 @@ function save(silent){
   if(!existing) Store.bumpCounter(q.type==='invoice'?'invoice':'quote');
   Store.touchCustomerFromQuote(q);
   Store.logActivity('quote',(existing?t('edit.edit'):t('action.newQuote'))+' · '+(q.number||'')+' · '+((q.customer||{}).name||''),{id:q.id});
+  Editor.clearDraft(q.id); Editor.setRestored(false);
   Editor.setDirty(false);
   const d=$('#ed-dirty'); if(d) d.style.display='none';
   if(!silent) toast(t('toast.quoteSaved'),'ok');
@@ -2355,8 +2408,19 @@ async function del(){
   if(!Store.getQuote(q.id)){ UI.go('#/quotes'); return; }
   const ok=await confirmBox(t('quotes.deleteConfirm'));
   if(!ok) return;
+  Editor.clearDraft(q.id);
   Store.deleteQuote(q.id); Store.logActivity('quote',t('toast.quoteDeleted')+' · '+(q.number||''));
   toast(t('toast.quoteDeleted'),'ok'); UI.go('#/quotes');
+}
+function draftDiscard(){
+  const q=Editor.q();
+  Editor.clearDraft(q&&q.id);
+  const saved=q?Store.getQuote(q.id):null;
+  if(saved){ Editor.setW(Editor.clone(saved)); }
+  else { const n=Store.newQuote(); n.number=Store.nextNumber('quote'); Editor.setW(n); }
+  Editor.setRestored(false); Editor.setDirty(false);
+  renderFromW();
+  toast(t('edit.draftDiscarded'),'ok');
 }
 function toInvoice(){
   const q=requireSaved();
@@ -2564,7 +2628,7 @@ async function aiTranslate(){
   renderFromW(); Editor.markDirty();
   aiOut('<div class="pill accepted">'+esc(t('ai.translated'))+'</div>');
 }
-window.EditorActions={syncTermsToLang,save,preview,downloadPDF,printQ,whatsapp,email,share,duplicate,del,toInvoice,setStatus,
+window.EditorActions={syncTermsToLang,save,preview,downloadPDF,printQ,whatsapp,email,share,duplicate,del,toInvoice,setStatus,draftDiscard,
   lineAdd,lineDel,lineMove,secAdd,secDel,chargeAdd,chargeDel,tplSet,pickCustomer,pickProduct,
   aiParse,aiImprove,aiMissing,aiStructure,aiTranslate,renderFromW,summaryText,requireSaved};
 })();
@@ -2657,6 +2721,7 @@ document.addEventListener('click',e=>{
     },
     'duplicate':()=>ed.duplicate(),
     'delete':()=>ed.del(),
+    'draft-discard':()=>ed.draftDiscard(),
     'to-invoice':()=>ed.toInvoice(),
     'line-add':()=>ed.lineAdd(+el.dataset.sec),
     'line-del':()=>ed.lineDel(+el.dataset.sec,+el.dataset.item),
