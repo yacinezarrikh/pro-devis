@@ -261,6 +261,11 @@ const D = {
 'ai.pricesNote':['Les prix restent vides : vous les saisissez.','الأسعار تبقى فارغة: أنت تدخلها.','Prices stay empty: you fill them in.'],
 'ai.analysis':['Lignes détectées','السطور المكتشفة','Detected lines'],
 'ai.noLines':['Aucune ligne reconnue. Ajoutez une quantité et un mot-clé de métier.','لم يتم التعرف على أي سطر. أضف كمية و كلمة مهنية.','No line recognised. Add a quantity and a trade keyword.'],
+'ai.alreadyThere':['Ces lignes sont déjà dans le devis.','هاد السطور كاينين من قبل فـ العرض.','Those lines are already in the quote.'],
+'ai.needPrice':['à chiffrer','بلا ثمن','needs a price'],
+'ai.pricesNoteCatalog':['Prix et TVA repris de vos articles. Les lignes sans prix sont marquées « à chiffrer ».','الثمن و الضريبة من المنتجات ديالك. السطور بلا ثمن مكتوب عليها «بلا ثمن».','Prices and VAT come from your articles. Lines without a price are marked.'],
+'ai.catalogHint':['Le prix et la TVA viennent de vos articles enregistrés.','الثمن و الضريبة كيجيو من المنتجات المسجلة عندك.','The price and VAT come from your saved articles.'],
+'edit.needsPrice':['à chiffrer','بلا ثمن','price?'],
 'ai.improved':['Libellé proposé','الصياغة المقترحة','Proposed wording'],
 'ai.translated':['Traduction proposée','الترجمة المقترحة','Proposed translation'],
 'ai.structureText':['Structure suggérée','الهيكلة المقترحة','Suggested structure'],
@@ -1160,8 +1165,11 @@ const G=[
  {k:['porte','باب'],fr:'Fourniture et pose de porte',ar:'توريد و تركيب باب',en:'Supply and fitting of door',unit:'u',trade:'btp'},
  {k:['fenetre','fenêtre','نافذة'],fr:'Fourniture et pose de fenêtre',ar:'توريد و تركيب نافذة',en:'Supply and fitting of window',unit:'u',trade:'btp'}
 ];
-const UNITS={'m2':'m2','m²':'m2','ml':'ml','m':'ml','u':'u','unite':'u','unité':'u','piece':'u','pièce':'u','h':'hour','heure':'hour','j':'day','jour':'day','journee':'day','kg':'kg','lot':'lot','forfait':'forfait','mois':'month'};
-const QRE=/(\d+(?:[.,]\d+)?)\s*(m2|m²|ml|m|u|unité|unite|pièce|piece|pcs|h|heure|heures|j|jour|jours|kg|lot|forfait|mois)?/gi;
+const UNITS={'m2':'m2','m²':'m2','ml':'ml','m':'ml','u':'u','unite':'u','unité':'u','piece':'u','pièce':'u','h':'hour','heure':'hour','j':'day','jour':'day','journee':'day','kg':'kg','lot':'lot','forfait':'forfait','mois':'month','متر مربع':'m2','متر طولي':'ml','متر':'ml','وحدة':'u','ساعة':'hour','يوم':'day','كيلو':'kg'};
+const UNIT_RE=/(\d+(?:[.,]\d+)?)\s*(m2|m²|ml|m|متر مربع|متر طولي|متر|وحدة|ساعة|يوم|كيلو|u|unité|unite|pièce|piece|pcs|h|heure|heures|j|jour|jours|kg|lot|forfait|mois)(?=[\s.,;:!?)\-–—]|$)/i;
+const QTY_RE=/(\d+(?:[.,]\d+)?)/;
+const SPLIT_RE=/[\n\r;•·]+|\s*\/\s*|\s+(?:et|and)\s+|,|\s+و\s+/i;
+const AR_DIGITS=/[\u0660-\u0669\u06F0-\u06F9]/g;
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function matchTerm(text){
   const n=norm(text);
@@ -1171,18 +1179,35 @@ function matchTerm(text){
   });
   return best;
 }
-function parseText(text){
-  const out=[];
-  const chunks=String(text||'').split(/[\n;•·]+|(?:\s+et\s+)|,/i).map(s=>s.trim()).filter(Boolean);
-  chunks.forEach(ch=>{
-    const g=matchTerm(ch);
-    QRE.lastIndex=0;
-    const m=QRE.exec(ch);
-    let qty=1,unit=g?g.unit:'u';
-    if(m){ qty=parseFloat(m[1].replace(',','.'))||1; if(m[2]) unit=UNITS[norm(m[2])]||unit; }
-    if(!g&&!m) return;
-    const desc=g? g.fr : ch.charAt(0).toUpperCase()+ch.slice(1);
-    out.push({ref:'',description:desc,qty:qty,unit:unit,price:0,discount:0,vat:Number(Store.settings.defaults.vat)||20});
+function parseText(text,lang){
+  const L=lang||I18N.getLang()||'fr';
+  const out=[], seen={};
+  const latin=String(text||'').replace(AR_DIGITS,d=>String(d.charCodeAt(0)&0xF));
+  latin.split(SPLIT_RE).map(s=>s.trim()).filter(Boolean).forEach(chunk=>{
+    const g=matchTerm(chunk);
+    let qty=1, unit=g?g.unit:'u', rest=chunk, unitTyped=false;
+    const um=chunk.match(UNIT_RE);
+    if(um){
+      qty=parseFloat(um[1].replace(',','.'))||1;
+      unit=UNITS[norm(um[2])]||unit;
+      unitTyped=true;
+      rest=chunk.slice(0,um.index)+' '+chunk.slice(um.index+um[0].length);
+    }else{
+      const qm=chunk.match(QTY_RE);
+      if(qm){ qty=parseFloat(qm[1].replace(',','.'))||1; rest=chunk.slice(0,qm.index)+' '+chunk.slice(qm.index+qm[1].length); }
+    }
+    /* the designation is the user's own words for this item; the glossary name is only a fallback */
+    let desc=rest.replace(/\s+/g,' ').replace(/^[\s\-–—:;.,]+/,'').replace(/[\s\-–—:;.,]+$/,'').trim();
+    if(!desc){
+      if(!g) return;
+      desc=(L==='ar'?g.ar:L==='en'?g.en:g.fr);
+    }else if(/^[a-zà-ÿ]/.test(desc)){
+      desc=/^[^aeiouy]{2,5}$/.test(desc)?desc.toUpperCase():desc.charAt(0).toUpperCase()+desc.slice(1);
+    }
+    const key=norm(desc)+'|'+qty+'|'+unit;
+    if(seen[key]) return;
+    seen[key]=1;
+    out.push({ref:'',description:desc,qty:qty,unit:unit,unitTyped:unitTyped,price:null,needsPrice:true,discount:0,vat:Number(Store.settings.defaults.vat)||20});
   });
   return out;
 }
@@ -1264,7 +1289,7 @@ async function aiParse(text,lang){
       }
     }catch(e){ console.warn('gemini fallback',e); }
   }
-  return parseText(text);
+  return parseText(text,lang);
 }
 async function aiImprove(text,lang){
   if(Store.settings.gemini.key){
@@ -1284,7 +1309,50 @@ async function aiTranslate(text,target){
   }
   return translate(text,target);
 }
-window.AI={parseText,improve,translate,missing,structure,aiParse,aiImprove,aiTranslate,hasGemini:()=>!!Store.settings.gemini.key};
+/* ---- match a parsed line against the Articles catalogue ---- */
+const AR_DIAC=/[\u064B-\u0652\u0670\u0640]/g;
+function keyText(s){
+  return String(s||'')
+    .replace(AR_DIAC,'')
+    .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9\u0600-\u06FF ]+/g,' ')
+    .replace(/\s+/g,' ').trim();
+}
+const STOP={'de':1,'du':1,'des':1,'la':1,'le':1,'les':1,'l':1,'d':1,'et':1,'pour':1,'avec':1,'au':1,'aux':1,'en':1,'un':1,'une':1,'من':1,'في':1,'و':1,'مع':1,'ال':1};
+function tokens(s){ return keyText(s).split(' ').filter(w=>w&&!STOP[w]&&!/^\d+$/.test(w)); }
+function tokMatch(a,b){
+  if(a===b) return true;
+  const s=a.length<=b.length?a:b, l=a.length<=b.length?b:a;
+  return s.length>=4&&l.indexOf(s)===0;
+}
+const ALIAS={'كابل':'cable','كوابل':'cable','سلك':'cable','كاميرا':'camera','كاميرات':'camera','انفر':'nvr','شاشة':'ecran','شاشه':'ecran','راوتر':'router','سويتش':'switch'};
+function expand(text){
+  return keyText(text).split(' ').map(w=>ALIAS[w]||w).join(' ');
+}
+function matchProduct(desc,products){
+  const list=(products||[]).filter(p=>(p.name||'').trim());
+  if(!list.length) return null;
+  const dk=expand(desc), dt=tokens(expand(desc)), gd=matchTerm(desc);
+  let best=null,bestScore=0;
+  list.forEach(p=>{
+    const pk=expand(p.name), pt=tokens(expand(p.name));
+    let score=0;
+    if(p.ref&&keyText(p.ref)===keyText(desc)) score=95;
+    else if(pk&&pk===dk) score=100;
+    else if(pk&&dk&&(dk.indexOf(pk)>=0||pk.indexOf(dk)>=0)) score=70+Math.min(20,pk.length);
+    if(pt.length){
+      let hit=0; pt.forEach(t=>{ if(dt.some(w=>tokMatch(w,t))) hit++; });
+      const ratio=hit/pt.length;
+      if(ratio>=0.5) score=Math.max(score,40+Math.round(ratio*30));
+    }
+    if(gd){ const gp=matchTerm(p.name); if(gp&&gp===gd) score=Math.max(score,85); }
+    if(score>bestScore){ bestScore=score; best=p; }
+  });
+  return bestScore>=55?best:null;
+}
+window.AI={parseText,improve,translate,missing,structure,aiParse,aiImprove,aiTranslate,keyText,matchProduct,hasGemini:()=>!!Store.settings.gemini.key};
 })();
 /* ui — shell, router, dashboard, quote list */
 (function(){
@@ -1867,10 +1935,10 @@ function lineRow(secIdx,itIdx,it){
   const tot=Store.round2((Number(it.qty)||0)*(Number(it.price)||0)*(1-(Number(it.discount)||0)/100));
   const lb=k=>'<span class="lbl only-mobile">'+esc(k)+'</span>';
   return '<div class="line-row" data-sec="'+secIdx+'" data-item="'+itIdx+'">'+
-    '<div class="c-desc"><input data-bind="sections.'+secIdx+'.items.'+itIdx+'.description" value="'+esc(it.description||'')+'" placeholder="'+esc(t('common.description'))+'"></div>'+
+    '<div class="c-desc"><input data-bind="sections.'+secIdx+'.items.'+itIdx+'.description" value="'+esc(it.description||'')+'" placeholder="'+esc(t('common.description'))+'">'+(it.needsPrice?'<span class="pill rejected need-price" style="margin-inline-start:6px;white-space:nowrap">'+esc(t('edit.needsPrice'))+'</span>':'')+'</div>'+
     '<div class="c-qty">'+lb(t('common.qty'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.qty" data-type="num" type="number" step="0.01" value="'+(Number(it.qty)||0)+'" aria-label="'+esc(t('common.qty'))+'"></div>'+
     '<div class="c-unit">'+lb(t('common.unit'))+'<select data-bind="sections.'+secIdx+'.items.'+itIdx+'.unit">'+UNIT_OPTS.map(u=>'<option value="'+u[0]+'"'+(it.unit===u[0]?' selected':'')+'>'+esc(u[1])+'</option>').join('')+'</select></div>'+
-    '<div class="c-price">'+lb(t('common.price'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.price" data-type="num" type="number" step="0.01" value="'+(Number(it.price)||0)+'" aria-label="'+esc(t('common.price'))+'"></div>'+
+    '<div class="c-price">'+lb(t('common.price'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.price" data-type="num" type="number" step="0.01" value="'+(it.needsPrice?'':(Number(it.price)||0))+'" aria-label="'+esc(t('common.price'))+'"></div>'+
     '<div class="c-disc">'+lb(t('common.discount'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.discount" data-type="num" type="number" step="0.1" value="'+(Number(it.discount)||0)+'" aria-label="'+esc(t('common.discount'))+'"></div>'+
     '<div class="c-vat">'+lb(t('common.vat'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.vat" data-type="num" type="number" step="0.1" value="'+(Number(it.vat)||0)+'" aria-label="'+esc(t('common.vat'))+'"></div>'+
     '<div class="c-tot"><span class="muted small only-mobile">'+esc(t('common.lineTotal'))+'</span><span class="tot">'+esc(m(tot,W.currency))+'</span></div>'+
@@ -1981,6 +2049,7 @@ function editorHTML(){
       '<div class="panel-body" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+tplList+'</div></div>'+
     '<div class="panel"><div class="panel-head"><h3>'+esc(t('ai.title'))+'</h3><div class="spacer"></div><span class="pill '+(AI.hasGemini()?'accepted':'draft')+'">'+esc(AI.hasGemini()?t('ai.modeGemini'):t('ai.modeLocal'))+'</span></div>'+
       '<div class="panel-body">'+
+        '<div class="muted small" style="margin-bottom:8px">'+esc(t('ai.catalogHint'))+' <a href="#/products">'+esc(t('nav.products'))+'</a></div>'+
         '<div class="field"><label>'+esc(t('ai.fromText'))+'</label><textarea id="ai-text" rows="3" placeholder="'+esc(t('ai.fromTextPh'))+'"></textarea></div>'+
         '<div class="row" style="margin-top:8px"><button class="btn btn-sm btn-accent" data-act="ai-parse">'+esc(t('ai.analyze'))+'</button>'+
         '<button class="btn btn-sm" data-act="ai-missing">'+esc(t('ai.missing'))+'</button>'+
@@ -2064,6 +2133,11 @@ function bindInputs(root){
     let v=el.value;
     if(el.dataset.type==='num') v=v===''?0:parseFloat(v);
     setPath(W,path,v);
+    if(/\.price$/.test(path)&&v>0){
+      const m2=path.match(/^sections\.(\d+)\.items\.(\d+)\.price$/);
+      if(m2){ const it=((W.sections[+m2[1]]||{}).items||[])[+m2[2]]; if(it) it.needsPrice=false; }
+      const row=el.closest('.line-row'); const b=row&&row.querySelector('.need-price'); if(b) b.remove();
+    }
     markDirty();
     refreshTotals();
   });
@@ -2326,15 +2400,42 @@ async function aiParse(){
   let items=[];
   try{ items=await AI.aiParse(txt,Editor.q().lang||'fr'); }catch(e){ items=AI.parseText(txt); }
   if(!items.length){ aiOut('<div class="muted small">'+esc(t('ai.noLines'))+'</div>'); return; }
-  aiOut('<div class="section-title">'+esc(t('ai.analysis'))+'</div>'+items.map((it,i)=>'<div class="row" style="justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line-2)"><div class="small">'+esc(it.description)+' <span class="muted">×'+esc(it.qty)+' '+esc(it.unit)+'</span></div></div>').join('')+
-    '<div class="muted small" style="margin:6px 0">'+esc(t('ai.pricesNote'))+'</div>'+
+  const prods=S().products||[];
+  items=items.map(it=>{
+    const p=AI.matchProduct(it.description,prods);
+    const price=p?Number(p.price):NaN;
+    const hasPrice=isFinite(price)&&price>0;
+    return Object.assign({},it,{
+      ref:p&&p.ref?p.ref:(it.ref||''),
+      catalog:p?p.name:'',
+      price:hasPrice?price:null,
+      needsPrice:!hasPrice,
+      vat:(p&&p.vat!==undefined&&p.vat!==null&&p.vat!=='')?Number(p.vat):it.vat,
+      unit:(p&&p.unit&&!it.unitTyped)?p.unit:it.unit
+    });
+  });
+  aiOut('<div class="section-title">'+esc(t('ai.analysis'))+'</div>'+items.map(it=>'<div class="row" style="justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line-2);gap:10px"><div class="small" style="min-width:0"><strong>'+esc(it.description)+'</strong> <span class="muted">×'+esc(it.qty)+' '+esc(it.unit)+'</span>'+(it.catalog?'<div class="muted small">'+esc(it.catalog)+'</div>':'')+'</div><div class="small" style="flex:none;text-align:end">'+(it.needsPrice?'<span class="pill rejected">'+esc(t('ai.needPrice'))+'</span>':'<strong>'+esc(m(it.price,Editor.q().currency))+'</strong>')+'</div></div>').join('')+
+    '<div class="muted small" style="margin:6px 0">'+esc(t(items.some(x=>x.catalog)?'ai.pricesNoteCatalog':'ai.pricesNote'))+'</div>'+
     '<button class="btn btn-sm btn-primary" id="ai-apply">'+esc(t('ai.applyLines'))+'</button>');
   const btn=$('#ai-apply');
   if(btn) btn.addEventListener('click',()=>{
     const q=Editor.q();
     const secIdx=Math.max(0,q.sections.length-1);
-    items.forEach(it=>{ it.id=Store.uid(); it.vat=Number(it.vat)||Number(S().settings.defaults.vat)||20; q.sections[secIdx].items.push(it); });
+    const sec=q.sections[secIdx];
+    const key=it=>AI.keyText(it.description);
+    const have={};
+    (sec.items||[]).forEach(it=>{ const k=key(it); if(k) have[k]=1; });
+    if((sec.items||[]).length===1&&!String(sec.items[0].description||'').trim()&&!Number(sec.items[0].price)) sec.items.length=0;
+    let added=0;
+    items.forEach(it=>{
+      const k=key(it);
+      if(k&&have[k]) return;   /* already in the quote: his price and edits stay */
+      if(k) have[k]=1;
+      added++;
+      sec.items.push(Object.assign({},it,{id:Store.uid()}));
+    });
     Editor.rerenderLines(); Editor.markDirty(); aiOut('');
+    if(!added) toast(t('ai.alreadyThere'));
   });
 }
 async function aiImprove(si,ii){
