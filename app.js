@@ -174,6 +174,7 @@ const D = {
 'edit.unsaved':['Modifications non enregistrées','تغييرات غير محفوظة','Unsaved changes'],
 'edit.paidReceived':['Acompte reçu','المبلغ المستلم','Deposit received'],
 'edit.remaining':['Reste à payer','الباقي للدفع','Remaining to pay'],
+'quotes.remaining':['Reste','الباقي','Due'],
 'dash.due':['Reste à encaisser','الباقي للتحصيل','Outstanding'],
 'edit.draftRestored':['Brouillon non enregistré restauré','مسودة غير محفوظة تم استرجاعها','Unsaved draft restored'],
 'edit.draftDiscarded':['Brouillon ignoré','تم تجاهل المسودة','Draft discarded'],
@@ -1618,6 +1619,7 @@ function viewQuotes(){
       '<td>'+esc((q.customer||{}).name||'—')+((q.customer||{}).company?'<div class="muted small">'+esc(q.customer.company)+'</div>':'')+'</td>'+
       '<td class="nowrap">'+esc(q.projectTitle||'—')+'</td>'+
       '<td class="num nowrap" style="font-weight:700">'+esc(m(tot.ttc,q.currency))+'</td>'+
+      '<td class="num nowrap">'+(Store.effectiveStatus(q)==='accepted'?esc(m(Math.max(0,tot.ttc-(Number(q.paidAmount)||0)),q.currency)):'')+'</td>'+
       '<td>'+pill(Store.effectiveStatus(q))+'</td>'+
       '<td class="nowrap"><a class="btn btn-sm" href="#/quote/'+q.id+'">'+esc(t('action.open'))+'</a></td></tr>';
   }).join('');
@@ -1634,7 +1636,7 @@ function viewQuotes(){
     '<select id="f-sort" style="max-width:170px"><option value="date"'+(qf.sort==='date'?' selected':'')+'>'+esc(t('quotes.sortDate'))+'</option><option value="amount"'+(qf.sort==='amount'?' selected':'')+'>'+esc(t('quotes.sortAmount'))+'</option><option value="customer"'+(qf.sort==='customer'?' selected':'')+'>'+esc(t('quotes.sortCustomer'))+'</option></select>'+
     '<label class="check"><input type="checkbox" id="f-archived" '+(qf.archived?'checked':'')+'>'+esc(t('quotes.showArchived'))+'</label>'+
   '</div>'+
-  (list.length? '<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>'+esc(t('common.number'))+'</th><th>'+esc(t('common.customer'))+'</th><th>'+esc(t('edit.projectTitle'))+'</th><th class="right">'+esc(t('common.total'))+'</th><th>'+esc(t('common.status'))+'</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+  (list.length? '<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>'+esc(t('common.number'))+'</th><th>'+esc(t('common.customer'))+'</th><th>'+esc(t('edit.projectTitle'))+'</th><th class="right">'+esc(t('common.total'))+'</th><th class="right">'+esc(t('quotes.remaining'))+'</th><th>'+esc(t('common.status'))+'</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
    : '<div class="card"><div class="empty"><div class="big">▦</div><h3>'+esc(t('quotes.emptyTitle'))+'</h3><p>'+esc(t('quotes.emptyText'))+'</p><button class="btn btn-primary" data-act="new">'+esc(t('action.newQuote'))+'</button></div></div>');
   setTimeout(()=>{
     const q=$('#f-q'); if(q) q.addEventListener('input',e=>{ qf.q=e.target.value; refreshList(); });
