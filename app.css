@@ -261,6 +261,11 @@ table.tbl tbody tr:hover{background:#fafbfe}
 .doc .d-box .k{font-size:8.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--d-accent);margin-bottom:5px}
 .doc .d-box .nm{font-size:11.5px;font-weight:700}
 .doc .d-box .ln{font-size:9.5px;color:#475467;line-height:1.5}
+.doc .d-box .ln{unicode-bidi:plaintext}
+.doc .d-box .nm{unicode-bidi:isolate}
+/* a name that starts in the other script keeps its own order but stays aligned with the document */
+.doc[dir="ltr"] .d-box .nm{text-align:left}
+.doc[dir="rtl"] .d-box .nm{text-align:right}
 .doc .d-proj{margin-bottom:12px;font-size:10px}
 .doc .d-proj .ttl{font-size:11.5px;font-weight:700;margin-bottom:2px}
 .doc table.d-tbl{width:100%;border-collapse:collapse;font-size:9.8px;table-layout:fixed}
