@@ -191,7 +191,12 @@ table.tbl tbody tr:hover{background:#fafbfe}
   .bottomnav a.active{color:var(--accent)}
   .g2,.g3,.g4{grid-template-columns:1fr}
   .modal-backdrop{align-items:stretch}
-  .modal{max-width:none;border-radius:0;max-height:100vh}
+  .modal{max-width:100vw;min-width:0;border-radius:0;max-height:100vh}
+  .modal-head{gap:8px}
+  .modal-head h3{min-width:0;overflow-wrap:anywhere}
+  .modal-body{min-width:0}
+  .preview-bar select{flex:1 1 120px;min-width:0;max-width:none!important}
+  .preview-bar .btn{flex:none}
 }
 
 /* ---------- editor ---------- */
@@ -395,8 +400,14 @@ html[dir="rtl"] .privacy-list{padding-inline-start:0;padding-inline-end:20px}
   .panel[data-panel="totals"].tot-open .tot-toggle{transform:rotate(180deg)}
   .panel[data-panel="totals"] .tot-extra{display:none}
   .panel[data-panel="totals"].tot-open .tot-extra{display:block}
-  .editor{display:flex;flex-direction:column;gap:12px}
+  .editor{display:flex;flex-direction:column;gap:12px;min-width:0}
   .editor-main,.editor-side{display:contents}
+  /* nothing in the editor may push the page wider than the phone */
+  .panel{min-width:0;max-width:100%}
+  .panel-body{min-width:0}
+  .line-block,.line-block-body{min-width:0}
+  .line-block-head input{min-width:0}
+  .line-row input,.line-row select{min-width:0;width:100%}
   .panel[data-panel="company"]{order:1}
   .panel[data-panel="client"]{order:2}
   .panel[data-panel="details"]{order:3}

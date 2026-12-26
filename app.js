@@ -1999,6 +1999,7 @@ function saveSettings(){
   st.supabase.key=g('sbKey')||'';
   st.supabase.syncId=g('sbSync')||'';
   Store.saveNow();
+  if(Store.renderSyncBar) Store.renderSyncBar();
   toast(t('set.saved'),'ok');
   UI.render();
 }
