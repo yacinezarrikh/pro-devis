@@ -2196,12 +2196,18 @@ function editorHTML(){
       '</div></div>'+
   '</div>'+
   '<div class="editor-side">'+
-    '<div class="panel"><div class="panel-head"><h3>'+esc(t('edit.totals'))+'</h3></div><div class="totals-panel" id="totals-body">'+totalsHTML(tot)+'</div>'+
-      '<div class="panel-body" style="padding-top:0"><button class="btn btn-primary btn-block" data-act="preview">'+esc(t('action.preview'))+'</button>'+
-      '<div class="row" style="margin-top:8px;gap:6px"><button class="btn btn-sm" data-act="pdf" style="flex:1">PDF</button><button class="btn btn-sm" data-act="print" style="flex:1">'+esc(t('action.print'))+'</button></div>'+
-      '<div class="row" style="margin-top:6px;gap:6px"><button class="btn btn-sm" data-act="whatsapp" style="flex:1">WhatsApp</button><button class="btn btn-sm" data-act="email" style="flex:1">E-mail</button></div>'+
-      '<div class="row" style="margin-top:6px;gap:6px"><button class="btn btn-sm btn-accent" data-act="followup" style="flex:1">'+esc(t('action.followUp'))+'</button><button class="btn btn-sm" data-act="share" style="flex:1">'+esc(t('action.share'))+'</button></div>'+
-      '<div class="row" style="margin-top:6px;gap:6px"><button class="btn btn-sm" data-act="duplicate" style="flex:1">'+esc(t('action.duplicate'))+'</button><button class="btn btn-sm" data-act="to-invoice" style="flex:1">'+esc(t('action.invoice'))+'</button><button class="btn btn-sm btn-danger" data-act="delete">✕</button></div>'+
+    '<div class="panel"><div class="panel-head"><h3>'+esc(t('edit.totals'))+'</h3></div>'+
+      '<div class="totals-panel" id="totals-body">'+totalsHTML(tot)+'</div>'+
+      '<div class="panel-body tot-actions" style="padding-top:0">'+
+        '<span class="tot-sum">'+esc(t('edit.totalTTC'))+'<strong id="tot-compact">'+esc(m(tot.ttc,cur))+'</strong></span>'+
+        '<button class="btn btn-primary btn-block" data-act="preview">'+esc(t('action.preview'))+'</button>'+
+        '<button class="btn tot-toggle" data-act="tot-toggle" aria-label="'+esc(t('edit.collapse'))+'" aria-expanded="false">▾</button>'+
+        '<div class="tot-extra">'+
+        '<div class="row" style="margin-top:8px;gap:6px"><button class="btn btn-sm" data-act="pdf" style="flex:1">PDF</button><button class="btn btn-sm" data-act="print" style="flex:1">'+esc(t('action.print'))+'</button></div>'+
+        '<div class="row" style="margin-top:6px;gap:6px"><button class="btn btn-sm" data-act="whatsapp" style="flex:1">WhatsApp</button><button class="btn btn-sm" data-act="email" style="flex:1">E-mail</button></div>'+
+        '<div class="row" style="margin-top:6px;gap:6px"><button class="btn btn-sm btn-accent" data-act="followup" style="flex:1">'+esc(t('action.followUp'))+'</button><button class="btn btn-sm" data-act="share" style="flex:1">'+esc(t('action.share'))+'</button></div>'+
+        '<div class="row" style="margin-top:6px;gap:6px"><button class="btn btn-sm" data-act="duplicate" style="flex:1">'+esc(t('action.duplicate'))+'</button><button class="btn btn-sm" data-act="to-invoice" style="flex:1">'+esc(t('action.invoice'))+'</button><button class="btn btn-sm btn-danger" data-act="delete">✕</button></div>'+
+        '</div>'+
       '</div></div>'+
     '<div class="panel"><div class="panel-head"><h3>'+esc(t('edit.template'))+'</h3><div class="spacer"></div><a href="#/templates" class="small">'+esc(t('action.see'))+'</a></div>'+
       '<div class="panel-body" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+tplList+'</div></div>'+
@@ -2227,7 +2233,7 @@ function decoratePanels(html){
   html=html.replace(/<div class="panel">/g,()=>'<div class="panel" data-panel="'+(PANEL_IDS[i++]||'x')+'">');
   html=html.replace(/<div class="panel-head">/g,'<div class="panel-head"><button class="panel-toggle" data-act="panel-toggle" aria-label="'+esc(t('edit.collapse'))+'" aria-expanded="true">▾</button>');
   const st=panelsState();
-  html=html.replace(/<div class="panel" data-panel="([a-z]+)">/g,(m,id)=>'<div class="panel'+(st[id]?' collapsed':'')+'" data-panel="'+id+'">');
+  html=html.replace(/<div class="panel" data-panel="([a-z]+)">/g,(m,id)=>'<div class="panel'+(st[id]?' collapsed':'')+(id==='totals'&&st.totalsOpen?' tot-open':'')+'" data-panel="'+id+'">');
   return html;
 }
 function totalsHTML(tot){
@@ -2247,11 +2253,12 @@ function totalsHTML(tot){
     rows.push('<div class="tr"><span>'+esc(t('edit.paidReceived'))+'</span><strong class="num">'+esc(m(paid,cur))+'</strong></div>');
     rows.push('<div class="tr big"><span>'+esc(t('edit.remaining'))+'</span><span class="num">'+esc(m(Math.max(0,tot.ttc-paid),cur))+'</span></div>');
   }
-  rows.push('<div class="tr muted small"><span>'+esc(t('common.language'))+'</span><span>'+esc((W.lang||'fr').toUpperCase())+' · '+esc(t('doc.tpl.'+(W.template||'modern')))+'</span></div>');
+
   return rows.join('');
 }
 function refreshTotals(){
   const el=$('#totals-body'); if(el) el.innerHTML=totalsHTML(totals());
+  const c=$('#tot-compact'); if(c) c.textContent=m(totals().ttc,W.currency);
   const lines=$('#lines-body');
   if(lines){
     // update per-row totals without rebuilding inputs
@@ -2785,6 +2792,13 @@ document.addEventListener('click',e=>{
     'duplicate':()=>ed.duplicate(),
     'delete':()=>ed.del(),
     'draft-discard':()=>ed.draftDiscard(),
+    'tot-toggle':()=>{
+      const panel=el.closest('.panel'); if(!panel) return;
+      const open=!panel.classList.contains('tot-open');
+      panel.classList.toggle('tot-open',open);
+      el.setAttribute('aria-expanded',String(open));
+      const st=Editor.panelsState(); st.totalsOpen=open; Editor.panelsSave(st);
+    },
     'panel-toggle':()=>{
       const panel=el.closest('.panel'); if(!panel) return;
       const id=panel.dataset.panel||'x';
