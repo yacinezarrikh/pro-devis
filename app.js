@@ -1163,7 +1163,24 @@ async function inlineStyles(){
     const st=document.createElement('style'); st.id='pd-inline-css'; st.textContent=t; document.head.appendChild(st);
   }catch(e){}
 }
+let libP=null;
+function loadLibs(){
+  if(typeof html2canvas==='function'&&window.jspdf) return Promise.resolve();
+  if(libP) return libP;
+  libP=new Promise(function(res,rej){
+    const tag=document.querySelector('script[src*="app.js"]');
+    const m=(tag&&tag.src||'').match(/[?&]v=([\w.]+)/);
+    const s=document.createElement('script');
+    s.src='vendor.js'+(m?'?v='+m[1]:'');
+    s.async=true;
+    s.onload=function(){ (typeof html2canvas==='function'&&window.jspdf)?res():rej(new Error('lib')); };
+    s.onerror=function(){ libP=null; if(s.parentNode) s.parentNode.removeChild(s); rej(new Error('net')); };
+    document.head.appendChild(s);
+  });
+  return libP;
+}
 async function download(q){
+  await loadLibs();
   if(typeof html2canvas!=='function'||!window.jspdf) throw new Error('lib');
   await inlineStyles();
   const {host,pages}=Doc.renderFull(q);
@@ -1193,7 +1210,7 @@ function print(q){
   setTimeout(done,60000);
 }
 function printHTML(html){ /* reserved */ }
-window.Pdf={download,print,fileName};
+window.Pdf={download,print,fileName,loadLibs};
 })();
 /* ai — local engine (glossary + rules) with optional Gemini */
 (function(){
@@ -2425,10 +2442,14 @@ function preview(){
       });
     }});
 }
+let pdfBusy=false;
 async function downloadPDF(){
   const q=requireSaved(); if(!q) return;
+  if(pdfBusy) return;
+  pdfBusy=true;
   try{ toast(t('pdf.generating')); await Pdf.download(Editor.clone(q)); toast(t('pdf.done'),'ok'); }
   catch(err){ console.warn(err); toast(t('pdf.error'),'err'); }
+  finally{ pdfBusy=false; }
 }
 function printQ(){ const q=requireSaved(); if(!q) return; Pdf.print(Editor.clone(q)); }
 function summaryText(q){
