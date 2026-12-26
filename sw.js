@@ -1,7 +1,7 @@
 /* PRO DEVIS service worker — the app shell works with no network.
    Cross-origin calls (Gemini, Supabase) are never cached or intercepted. */
-const VERSION='prodevis-v22';
-const SHELL=['./','./index.html','./app.css?v=22','./app.js?v=22','./vendor.js?v=22'];
+const VERSION='prodevis-v23';
+const SHELL=['./','./index.html','./app.css?v=23','./app.js?v=23','./vendor.js?v=23'];
 self.addEventListener('install',ev=>{
   ev.waitUntil(caches.open(VERSION).then(c=>c.addAll(SHELL)).catch(()=>{}).then(()=>self.skipWaiting()));
 });
@@ -30,7 +30,7 @@ self.addEventListener('fetch',ev=>{
   }
   ev.respondWith((async()=>{
     const c=await caches.open(VERSION);
-    const hit=await c.match(req,{ignoreSearch:true});
+    const hit=await c.match(req);   /* exact URL: a bumped ?v= must not be served from the previous cache */
     if(hit) return hit;
     try{ const r=await fetch(req); if(r&&r.ok) c.put(req,r.clone()); return r; }
     catch(e){ return new Response('',{status:503}); }
