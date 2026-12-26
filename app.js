@@ -1568,6 +1568,7 @@ function viewDashboard(){
       '<div style="flex:none;text-align:end"><div class="muted small">'+esc(t('dash.waiting',{d:Store.daysSince(Store.lastTouch(q))}))+'</div><button class="btn btn-sm btn-primary" data-act="followup" data-id="'+q.id+'" style="margin-top:5px">'+esc(t('action.followUp'))+'</button></div></div>').join('')+
     '</div></div>'):'';
   wrap.innerHTML=
+  '<div class="brand-lock only-mobile"><div class="brand-mark brand-mark-sm" aria-hidden="true">PD</div><div class="brand-lock-t"><strong>PRO DEVIS</strong><span>'+esc(t('brand.tag'))+'</span></div></div>'+
   '<div class="row" style="margin-bottom:16px"><div><h1 style="font-size:22px">'+esc(t('dash.title'))+'</h1><div class="muted">'+esc(new Date().toLocaleDateString(Store.locale(lang()),{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</div></div><div class="spacer"></div>'+
     '<button class="btn" data-act="new">'+esc(t('action.newQuote'))+'</button></div>'+
   '<div class="kpi-grid" style="margin-bottom:16px">'+
