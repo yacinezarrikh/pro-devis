@@ -118,16 +118,17 @@ table.tbl tbody tr:hover{background:#fafbfe}
 }
 /* phone: the quote list is cards, never a table that scrolls sideways */
 .qcards{display:none}
-.qcard{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:9px;color:inherit;text-decoration:none}
+.qcard{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:9px;color:inherit;text-decoration:none;overflow:hidden}
 .qcard:active{background:var(--line-2)}
-.qcard-top{display:flex;align-items:center;gap:8px;min-width:0}
+.qcard-top{display:flex;align-items:baseline;gap:8px;min-width:0}
 .qcard-num{font-weight:700;font-size:14px;white-space:nowrap}
-.qcard-date{font-size:11.5px;color:var(--ink-3);white-space:nowrap}
-.qcard-client{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2);font-size:13px}
+.qcard-date{font-size:11.5px;color:var(--ink-3);white-space:nowrap;flex:none}
+.qcard-client{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2);font-size:13.5px;font-weight:600}
 .qcard-top .pill{flex:none}
-.qcard-bottom{display:flex;align-items:baseline;gap:10px;margin-top:7px}
+.qcard-bottom{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-top:7px}
 .qcard-total{font-weight:700;font-size:14.5px}
 .qcard-rest{margin-inline-start:auto;font-size:12.5px;color:var(--ink-2);white-space:nowrap}
+.qcard-bottom .pill{flex:none}
 @media(max-width:600px){.qtable{display:none}.qcards{display:block}}
 /* on a phone the project title column is dropped so Total and Reste stay on screen */
 @media(max-width:760px){table.tbl .hide-sm{display:none}table.tbl th,table.tbl td{padding:10px 7px}table.tbl{font-size:12.5px}}
@@ -398,3 +399,23 @@ html[dir="rtl"] .privacy-list{padding-inline-start:0;padding-inline-end:20px}
   .panel[data-panel="template"]{order:9}
   .panel[data-panel="preview"]{order:10}
 }
+
+/* touch: on a phone every control the thumb has to hit gets a real target */
+@media(max-width:760px){
+  .btn,.btn-sm{min-height:44px;padding-top:10px;padding-bottom:10px}
+  .icon-btn{width:44px;height:44px}
+  .lang-switch{padding:4px;gap:4px}
+  .lang-switch button{min-width:44px;min-height:38px;font-size:12.5px;padding:8px 10px}
+  select,input[type=text],input[type=date],input[type=number],input[type=email],input[type=tel],textarea{min-height:44px}
+  .line-row .del{min-width:38px;min-height:38px;font-size:15px}
+  .line-row .c-acts{gap:3px}
+  .panel-toggle{min-width:44px;min-height:44px}
+  .qcard{padding:13px 14px}
+  .bottomnav a{padding:9px 2px}
+  .tab,.tabs button{min-height:44px}
+}
+  .lang-switch button{min-height:44px}
+  .icon-btn{flex:none}
+  .tpl-card{min-height:44px}
+  .panel-head>a.small{padding:10px 8px;margin:-10px -8px}
+  .tbl .btn-danger{min-width:44px;min-height:44px}

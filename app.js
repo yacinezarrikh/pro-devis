@@ -1639,10 +1639,11 @@ function viewQuotes(){
     const rest=st==='accepted'?Math.max(0,tot.ttc-(Number(q.paidAmount)||0)):null;
     return '<a class="qcard" href="#/quote/'+q.id+'">'+
       '<div class="qcard-top"><span class="qcard-num">'+esc(q.number||'—')+'</span>'+
-        '<span class="qcard-date">'+esc(Store.fmtDate(q.issueDate,lang()))+'</span>'+
-        '<span class="qcard-client">'+esc((q.customer||{}).name||'—')+'</span>'+pill(st)+'</div>'+
-      '<div class="qcard-bottom"><span class="qcard-total">'+esc(m(tot.ttc,q.currency))+'</span>'+
+        '<span class="qcard-client">'+esc((q.customer||{}).name||'—')+'</span></div>'+
+      '<div class="qcard-bottom"><span class="qcard-date">'+esc(Store.fmtDate(q.issueDate,lang()))+'</span>'+
+        '<span class="qcard-total">'+esc(m(tot.ttc,q.currency))+'</span>'+
         (rest!==null?'<span class="qcard-rest">'+esc(t('quotes.remaining'))+' <strong>'+esc(m(rest,q.currency))+'</strong></span>':'')+
+        pill(st)+
       '</div></a>';
   }).join('');
   wrap.innerHTML=
