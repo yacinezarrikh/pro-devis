@@ -255,6 +255,16 @@ const D = {
 'set.newSyncIdAsk':['Générer un nouvel identifiant ? Les appareils qui gardent l\'ancien ne verront plus ces données.','توليد معرف جديد؟ الأجهزة التي تحتفظ بالقديم لن ترى هذه البيانات.','Generate a new ID? Devices keeping the old one will no longer see this data.'],
 'set.newSyncIdDone':['Nouvel identifiant créé','تم إنشاء معرف جديد','New ID created'],
 'set.syncNow':['Synchroniser','مزامنة','Sync now'],
+'sample.section1':['MATÉRIAUX','مواد البناء','MATERIALS'],
+'sample.section2':["MAIN D'ŒUVRE",'اليد العاملة','LABOUR'],
+'sample.item1':['Carrelage 60x60 grès cérame','زليج 60×60 بورسلان','Porcelain tiles 60x60'],
+'sample.item2':['Colle et joints haute performance','لصق و إسمنت للفواصل عالي الجودة','Adhesive and grout, high performance'],
+'sample.item3':['Pose carrelage et finitions','تركيب الزليج و التشطيب','Tile laying and finishing'],
+'sample.terms':['Acompte 30% à la commande, solde à la livraison.','تسبيق 30% عند الطلب، و الباقي عند التسليم.','30% deposit on order, balance on delivery.'],
+'sample.delivery':['10 jours ouvrables','10 أيام عمل','10 working days'],
+'sample.customer':['Société Al Amal','مؤسسة الأمل','Al Amal Company'],
+'sample.customerCo':['Al Amal SARL','الأمل ش.م.م','Al Amal LLC'],
+'sample.address':['Bd Mohammed V, Kénitra','شارع محمد الخامس، القنيطرة','Bd Mohammed V, Kenitra'],
 'sync.pending':['Non synchronisé — vos devis restent sur cet appareil','لم تتم المزامنة — عروضك محفوظة على هذا الجهاز','Not synced — your quotes are safe on this device'],
 'sync.retry':['Réessayer','إعادة المحاولة','Retry'],
 'sync.retrying':['Nouvel essai…','جار المحاولة…','Retrying…'],
@@ -1839,20 +1849,22 @@ function sampleQuote(tpl){
   const q=Store.newQuote();
   q.template=tpl;
   q.number='DEV-2026-0042'; q.company=S().settings.company.name?S().settings.company:{name:'ZY Tech Solutions',address:'Hay al Azhar N°13, Casablanca',phone:'+212 6 60 66 37 09',email:'contact@zytech.ma',ice:'0023456789012',rc:'123456',if:'45678901'};
-  q.customer={name:'Société Al Amal',company:'Al Amal SARL',address:'Bd Mohammed V, Kénitra',phone:'+212 6 12 34 56 78',email:'contact@alamal.ma',taxId:'',ice:'0012345678901'};
+  const SL=I18N.getLang();
+  q.lang=SL;
+  q.customer={name:t('sample.customer'),company:t('sample.customerCo'),address:t('sample.address'),phone:'+212 6 12 34 56 78',email:'contact@alamal.ma',taxId:'',ice:'0012345678901'};
   q.projectTitle=t('doc.tpl.'+tpl);
   q.projectDescription='';
   q.sections=[
-    {id:'s1',name:'MATÉRIAUX',items:[
-      {id:'i1',ref:'MAT-01',description:'Carrelage 60x60 grès cérame',qty:45,unit:'m2',price:95,discount:0,vat:20},
-      {id:'i2',ref:'MAT-02',description:'Colle et joints haute performance',qty:8,unit:'u',price:75,discount:0,vat:20}
+    {id:'s1',name:t('sample.section1'),items:[
+      {id:'i1',ref:'MAT-01',description:t('sample.item1'),qty:45,unit:'m2',price:95,discount:0,vat:20},
+      {id:'i2',ref:'MAT-02',description:t('sample.item2'),qty:8,unit:'u',price:75,discount:0,vat:20}
     ]},
-    {id:'s2',name:"MAIN D'ŒUVRE",items:[
-      {id:'i3',ref:'MO-01',description:'Pose carrelage et finitions',qty:45,unit:'m2',price:60,discount:0,vat:20}
+    {id:'s2',name:t('sample.section2'),items:[
+      {id:'i3',ref:'MO-01',description:t('sample.item3'),qty:45,unit:'m2',price:60,discount:0,vat:20}
     ]}
   ];
-  q.paymentTerms=S().settings.defaults.payment||'Acompte 30% à la commande, solde à la livraison.';
-  q.deliveryTerms='10 jours ouvrables';
+  q.paymentTerms=S().settings.defaults.payment||t('sample.terms');
+  q.deliveryTerms=t('sample.delivery');
   q.depositPct=30;
   return q;
 }
