@@ -1,6 +1,6 @@
 /* PRO DEVIS — app styles */
 :root{
-  --ink:#0f172a; --ink-2:#334155; --ink-3:#64748b; --ink-4:#94a3b8;
+  --ink:#0f172a; --ink-2:#334155; --ink-3:#4b5563; --ink-4:#7c8798;
   --line:#e2e8f0; --line-2:#eef2f7; --bg:#f6f8fb; --card:#ffffff;
   --navy:#0f172a; --navy-2:#1e293b; --accent:#1d4ed8; --accent-soft:#eef4ff;
   --ok:#0f7b4f; --ok-soft:#e8f7ef; --warn:#b45309; --warn-soft:#fef4e6; --bad:#b42318; --bad-soft:#fdecea;
@@ -25,7 +25,7 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .app{display:flex;min-height:100vh}
 .sidebar{width:250px;flex:0 0 250px;background:#fff;border-inline-end:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;padding:18px 14px;z-index:40}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 6px 18px}
-.brand-mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(140deg,#0f172a,#1d4ed8);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px;letter-spacing:.5px}
+.brand-mark{width:38px;height:38px;border-radius:11px;background:#0f172a;background-image:linear-gradient(140deg,#0f172a,#1d4ed8);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px;letter-spacing:.5px}
 .brand-text{display:flex;flex-direction:column;line-height:1.2}
 .brand-text strong{font-size:15px;letter-spacing:.02em}
 .brand-text span{font-size:11.5px;color:var(--ink-3)}
@@ -62,7 +62,7 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .icon-btn{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:16px;color:var(--ink-2)}
 .icon-btn:hover{background:var(--line-2)}
 .lang-switch{display:flex;background:var(--line-2);border-radius:9px;padding:3px;gap:2px}
-.lang-switch button{border:0;background:transparent;padding:5px 9px;border-radius:7px;font-size:12px;font-weight:700;color:var(--ink-3);cursor:pointer}
+.lang-switch button{border:0;background:transparent;padding:5px 9px;border-radius:7px;font-size:12px;font-weight:700;color:var(--ink-2);cursor:pointer}
 .lang-switch button.active{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.12)}
 .field{display:flex;flex-direction:column;gap:5px;min-width:0}
 .field>label{font-size:12px;font-weight:600;color:var(--ink-2);letter-spacing:.01em}

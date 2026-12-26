@@ -172,6 +172,9 @@ const D = {
 'edit.documentLang':['Langue du document','لغة الوثيقة','Document language'],
 'edit.untitled':['Devis sans titre','عرض بدون عنوان','Untitled quote'],
 'edit.unsaved':['Modifications non enregistrées','تغييرات غير محفوظة','Unsaved changes'],
+'val.quoteCustomer':['Choisissez un client avant d\'enregistrer','حدد الزبون قبل الحفظ','Choose a client before saving'],
+'val.quoteLines':['Ajoutez au moins une ligne avec un prix','أضف سطراً واحداً على الأقل بثمن','Add at least one line with a price'],
+'ai.nothing':['Rien de chiffrable trouvé','لا يوجد ما يمكن تسعيره','Nothing priceable found'],
 'edit.paidReceived':['Acompte reçu','المبلغ المستلم','Deposit received'],
 'edit.remaining':['Reste à payer','الباقي للدفع','Remaining to pay'],
 'quotes.remaining':['Reste','الباقي','Due'],
@@ -519,6 +522,7 @@ function fmtNum(n,dec){
   const v=Number(n)||0;
   return new Intl.NumberFormat('fr-FR',{minimumFractionDigits:dec===undefined?2:dec,maximumFractionDigits:dec===undefined?2:dec}).format(v);
 }
+function locale(l){ return l==='ar'?'ar-MA':l==='en'?'en-GB':'fr-FR'; }
 function fmtDate(iso,lang){
   if(!iso) return '—';
   const d=new Date(iso+'T12:00:00'); if(isNaN(d)) return iso;
@@ -695,7 +699,7 @@ function stats(){
   const decided=by.accepted+by.rejected;
   const conv=decided>0?Math.round(by.accepted/decided*100):0;
   const months=[];
-  for(let i=5;i>=0;i--){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-i); const k=d.toISOString().slice(0,7); months.push({key:k,label:d.toLocaleDateString('fr-FR',{month:'short'}),count:0,value:0}); }
+  for(let i=5;i>=0;i--){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-i); const k=d.toISOString().slice(0,7); months.push({key:k,label:d.toLocaleDateString(locale(I18N.getLang()),{month:'short'}),count:0,value:0}); }
   S.quotes.forEach(q=>{ const m=months.find(x=>x.key===monthKey(q.issueDate)); if(m){ m.count++; m.value+=computeTotals(q).ttc; } });
   return {by,total,acceptedValue,openValue,due,conv,months,count:all.length};
 }
@@ -713,7 +717,7 @@ window.Store={
   get state(){return S;}, load, save, saveNow, persist, uid, todayISO, addDays, round2,
   fmtMoney, fmtNum, fmtDate, monthKey, nextNumber, bumpCounter, computeTotals, effectiveStatus,
   newQuote, defaultItem, upsertQuote, getQuote, deleteQuote, setStatus, duplicateQuote,
-  daysSince, lastTouch, needsFollowUp, FOLLOW_DAYS,
+  daysSince, lastTouch, needsFollowUp, FOLLOW_DAYS, locale,
   saveCustomer, findCustomerByName, touchCustomerFromQuote, saveProduct, bumpProductUse,
   stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud,
   get settings(){return S.settings;}, CUR
@@ -1242,8 +1246,12 @@ function parseText(text,lang){
   const L=lang||I18N.getLang()||'fr';
   const out=[], seen={};
   const latin=String(text||'').replace(AR_DIGITS,d=>String(d.charCodeAt(0)&0xF));
+  const NUM_RE=/(^|[\s(])\d+(?:[.,]\d+)?(?=$|[\s)])/;
+  const UNIT_WORD=/\b(m2|m²|ml|kg|jour|jours|heure|heures|lot|forfait|mois|unité|unite|pièce|piece)\b|(ساعة|يوم|كيلو|متر|وحدة|قطعة)/i;
   latin.split(SPLIT_RE).map(s=>s.trim()).filter(Boolean).forEach(chunk=>{
     const g=matchTerm(chunk);
+    /* refuse what cannot be priced instead of inventing a line out of noise */
+    if(!g && !findCatalog(chunk) && !(NUM_RE.test(chunk)||UNIT_WORD.test(chunk))) return;
     let qty=1, unit=g?g.unit:'u', rest=chunk, unitTyped=false;
     const um=chunk.match(UNIT_RE);
     if(um){
@@ -1551,7 +1559,7 @@ function viewDashboard(){
   const wrap=document.createElement('div');
   const max=Math.max(1,...st.months.map(x=>x.value));
   const bars=st.months.map(x=>'<div class="bar"><div class="val">'+(x.value?m(x.value).replace(/\s/g,' '):'')+'</div><div class="fill" style="height:'+Math.round(x.value/max*100)+'%"></div><div class="cap">'+esc(x.label)+'</div></div>').join('');
-  const recent=S().activity.slice(0,8).map(a=>'<div class="item"><div class="dot"></div><div><div>'+esc(a.text)+'</div><div class="muted small">'+esc(new Date(a.at).toLocaleString(lang()==='ar'?'ar-MA':'fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}))+'</div></div></div>').join('');
+  const recent=S().activity.slice(0,8).map(a=>'<div class="item"><div class="dot"></div><div><div>'+esc(a.text)+'</div><div class="muted small">'+esc(new Date(a.at).toLocaleString(Store.locale(lang()),{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}))+'</div></div></div>').join('');
   const expiring=S().quotes.filter(q=>{ const s=Store.effectiveStatus(q); return (s==='sent'||s==='draft')&&q.validUntil&&q.validUntil>=Store.todayISO()&&q.validUntil<=Store.addDays(Store.todayISO(),7); }).slice(0,5);
   const follow=S().quotes.filter(Store.needsFollowUp).sort((a,b)=>Store.daysSince(Store.lastTouch(b))-Store.daysSince(Store.lastTouch(a))).slice(0,4);
   const followCard=follow.length?('<div class="card" style="margin-bottom:16px"><div class="card-head"><h3>'+esc(t('dash.followUps'))+'</h3><div class="spacer"></div><a href="#/quotes" class="small">'+esc(t('action.see'))+'</a></div><div class="card-body" style="padding-top:2px">'+
@@ -1560,7 +1568,7 @@ function viewDashboard(){
       '<div style="flex:none;text-align:end"><div class="muted small">'+esc(t('dash.waiting',{d:Store.daysSince(Store.lastTouch(q))}))+'</div><button class="btn btn-sm btn-primary" data-act="followup" data-id="'+q.id+'" style="margin-top:5px">'+esc(t('action.followUp'))+'</button></div></div>').join('')+
     '</div></div>'):'';
   wrap.innerHTML=
-  '<div class="row" style="margin-bottom:16px"><div><h1 style="font-size:22px">'+esc(t('dash.title'))+'</h1><div class="muted">'+esc(new Date().toLocaleDateString(lang()==='ar'?'ar-MA':'fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</div></div><div class="spacer"></div>'+
+  '<div class="row" style="margin-bottom:16px"><div><h1 style="font-size:22px">'+esc(t('dash.title'))+'</h1><div class="muted">'+esc(new Date().toLocaleDateString(Store.locale(lang()),{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</div></div><div class="spacer"></div>'+
     '<button class="btn" data-act="new">'+esc(t('action.newQuote'))+'</button></div>'+
   '<div class="kpi-grid" style="margin-bottom:16px">'+
     kpi(t('dash.totalQuotes'),st.count,'accent')+
@@ -2315,8 +2323,17 @@ function renderFromW(){
   Editor.scheduleMini();
   return wrap;
 }
+function quoteProblem(q){
+  if(!String(((q||{}).customer||{}).name||'').trim()) return 'val.quoteCustomer';
+  const priced=((q||{}).sections||[]).some(sec=>(sec.items||[]).some(it=>String(it.description||'').trim()&&Number(it.price)>0));
+  const tot=Store.computeTotals(q);
+  if(!priced||!(tot.ttc>0)) return 'val.quoteLines';
+  return '';
+}
 function save(silent){
   const q=Editor.q();
+  const problem=quoteProblem(q);
+  if(problem){ toast(t(problem),'err'); return null; }
   const existing=Store.getQuote(q.id);
   if(!q.number) q.number=Store.nextNumber('quote');
   Store.upsertQuote(Editor.clone(q));
@@ -2331,7 +2348,9 @@ function save(silent){
 }
 function requireSaved(){
   const q=Editor.q();
-  if(!Store.getQuote(q.id)||Editor.isDirty()){ save(true); }
+  const problem=quoteProblem(q);
+  if(problem){ toast(t(problem),'err'); return null; }
+  if(!Store.getQuote(q.id)||Editor.isDirty()){ if(!save(true)) return null; }
   return Editor.q();
 }
 function preview(){
@@ -2365,11 +2384,11 @@ function preview(){
     }});
 }
 async function downloadPDF(){
-  const q=requireSaved();
+  const q=requireSaved(); if(!q) return;
   try{ toast(t('pdf.generating')); await Pdf.download(Editor.clone(q)); toast(t('pdf.done'),'ok'); }
   catch(err){ console.warn(err); toast(t('pdf.error'),'err'); }
 }
-function printQ(){ const q=requireSaved(); Pdf.print(Editor.clone(q)); }
+function printQ(){ const q=requireSaved(); if(!q) return; Pdf.print(Editor.clone(q)); }
 function summaryText(q){
   const tot=Store.computeTotals(q);
   const L=q.lang||'fr';
@@ -2391,14 +2410,14 @@ function summaryText(q){
   return lines.join('\n');
 }
 function whatsapp(){
-  const q=requireSaved();
+  const q=requireSaved(); if(!q) return;
   const txt=summaryText(q);
   const phone=((q.customer||{}).phone||'').replace(/[^\d+]/g,'').replace(/^\+/,'');
   const url='https://wa.me/'+(phone?phone:'')+'?text='+encodeURIComponent(txt);
   window.open(url,'_blank');
 }
 function email(){
-  const q=requireSaved();
+  const q=requireSaved(); if(!q) return;
   const txt=summaryText(q);
   const subject=I18N.tl(q.lang||'fr','share.emailSubject',{n:q.number||''});
   const body=txt;
@@ -2406,7 +2425,7 @@ function email(){
   window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
 }
 async function share(){
-  const q=requireSaved();
+  const q=requireSaved(); if(!q) return;
   const txt=summaryText(q);
   if(navigator.share){
     try{ await navigator.share({title:(q.number||'Devis'),text:txt}); return; }catch(e){ if(e.name==='AbortError') return; }
@@ -2414,7 +2433,7 @@ async function share(){
   try{ await navigator.clipboard.writeText(txt); toast(t('share.copied'),'ok'); }catch(e){ toast(t('pdf.error'),'err'); }
 }
 function duplicate(){
-  const q=requireSaved();
+  const q=requireSaved(); if(!q) return;
   const c=Store.duplicateQuote(Store.getQuote(q.id));
   Store.logActivity('quote',t('action.duplicate')+' · '+(c.number||''),{id:c.id});
   toast(t('toast.duplicated'),'ok');
@@ -2441,7 +2460,7 @@ function draftDiscard(){
   toast(t('edit.draftDiscarded'),'ok');
 }
 function toInvoice(){
-  const q=requireSaved();
+  const q=requireSaved(); if(!q) return;
   const inv=Editor.clone(Store.getQuote(q.id));
   inv.id=Store.uid(); inv.type='invoice'; inv.status='draft'; inv.number=Store.nextNumber('invoice');
   inv.issueDate=Store.todayISO(); inv.validUntil=''; inv.history=[];
@@ -2562,7 +2581,7 @@ async function aiParse(){
   aiOut('<div class="muted small">'+esc(t('common.loading'))+'</div>');
   let items=[];
   try{ items=await AI.aiParse(txt,Editor.q().lang||'fr'); }catch(e){ items=AI.parseText(txt); }
-  if(!items.length){ aiOut('<div class="muted small">'+esc(t('ai.noLines'))+'</div>'); return; }
+  if(!items.length){ aiOut('<div class="muted small">'+esc(t('ai.nothing'))+'</div>'); toast(t('ai.nothing')); return; }
   const prods=S().products||[];
   items=items.map(it=>{
     const p=AI.findCatalog(it.description);
