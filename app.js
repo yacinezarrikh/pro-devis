@@ -255,6 +255,9 @@ const D = {
 'set.newSyncIdAsk':['Générer un nouvel identifiant ? Les appareils qui gardent l\'ancien ne verront plus ces données.','توليد معرف جديد؟ الأجهزة التي تحتفظ بالقديم لن ترى هذه البيانات.','Generate a new ID? Devices keeping the old one will no longer see this data.'],
 'set.newSyncIdDone':['Nouvel identifiant créé','تم إنشاء معرف جديد','New ID created'],
 'set.syncNow':['Synchroniser','مزامنة','Sync now'],
+'sync.pending':['Non synchronisé — vos devis restent sur cet appareil','لم تتم المزامنة — عروضك محفوظة على هذا الجهاز','Not synced — your quotes are safe on this device'],
+'sync.retry':['Réessayer','إعادة المحاولة','Retry'],
+'sync.retrying':['Nouvel essai…','جار المحاولة…','Retrying…'],
 'set.syncPulled':['Données récupérées depuis le cloud','تم استرجاع البيانات من السحابة','Data restored from the cloud'],
 'set.syncDone':['Synchronisé','تمت المزامنة','Synced'],'set.supabaseConnected':['Connecté','مربوط','Connected'],
 'set.geminiKey':['Clé API Gemini','مفتاح Gemini','Gemini API key'],
@@ -460,6 +463,28 @@ function stateEmpty(st){
   const s=st||S;
   return !(((s.quotes||[]).length)||((s.customers||[]).length)||((s.products||[]).length));
 }
+const PENDING_KEY='prodevis.syncPending';
+let syncRetryTimer=null;
+function syncPending(){ try{ return localStorage.getItem(PENDING_KEY)==='1'; }catch(e){ return false; } }
+function setPending(v){
+  try{ v?localStorage.setItem(PENDING_KEY,'1'):localStorage.removeItem(PENDING_KEY); }catch(e){}
+  renderSyncBar();
+  if(v&&!syncRetryTimer) syncRetryTimer=setTimeout(function(){ syncRetryTimer=null; pushRemote(); },20000);
+}
+function renderSyncBar(){
+  let bar=document.getElementById('sync-bar');
+  const show=syncPending()&&remoteReady();
+  if(!show){ if(bar&&bar.parentNode) bar.parentNode.removeChild(bar); return; }
+  if(!bar){
+    bar=document.createElement('div'); bar.id='sync-bar'; bar.className='sync-bar'; bar.setAttribute('role','status');
+    bar.innerHTML='<span class="sync-bar-t"></span><button type="button" class="btn btn-sm" id="sync-retry"></button>';
+    document.body.appendChild(bar);
+    bar.querySelector('#sync-retry').addEventListener('click',function(){ setRetryBusy(true); pushRemote(); });
+  }
+  bar.querySelector('.sync-bar-t').textContent=I18N.t('sync.pending');
+  const b=bar.querySelector('#sync-retry'); b.textContent=I18N.t('sync.retry');
+}
+function setRetryBusy(busy){ const b=document.getElementById('sync-retry'); if(b){ b.disabled=!!busy; b.textContent=I18N.t(busy?'sync.retrying':'sync.retry'); } }
 async function pushRemote(){
   if(!remoteReady()) return false;
   /* a device that just connected has nothing yet: never overwrite a row that holds data */
@@ -470,8 +495,8 @@ async function pushRemote(){
   const u=S.settings.supabase.url.replace(/\/$/,'');
   try{
     const r=await fetch(u+'/rest/v1/app_state',{method:'POST',headers:sbHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:S.settings.supabase.syncId,state:S,updated_at:new Date().toISOString()})});
-    remote=r.ok; return r.ok;
-  }catch(e){ remote=false; return false; }
+    remote=r.ok; setPending(!r.ok); setRetryBusy(false); return r.ok;
+  }catch(e){ remote=false; setPending(true); setRetryBusy(false); return false; }
 }
 async function pullRemote(){
   if(!remoteReady()) return null;
@@ -721,7 +746,7 @@ window.Store={
   newQuote, defaultItem, upsertQuote, getQuote, deleteQuote, setStatus, duplicateQuote,
   daysSince, lastTouch, needsFollowUp, FOLLOW_DAYS, locale,
   saveCustomer, findCustomerByName, touchCustomerFromQuote, saveProduct, bumpProductUse,
-  stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud,
+  stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud, syncPending, renderSyncBar, setPending,
   get settings(){return S.settings;}, CUR
 };
 })();
@@ -2899,6 +2924,7 @@ function boot(){
   UI.route();
   // when the network comes back, push whatever was written offline
   window.addEventListener('online',()=>{ if(Store.remoteReady&&Store.remoteReady()) Store.pushRemote(); });
+  Store.renderSyncBar();
   // pull before any push: a device that just connected must not overwrite the cloud row
   if(Store.remoteReady&&Store.remoteReady()){
     Store.syncWithCloud().then(res=>{
