@@ -172,6 +172,7 @@ const D = {
 'edit.documentLang':['Langue du document','لغة الوثيقة','Document language'],
 'edit.untitled':['Devis sans titre','عرض بدون عنوان','Untitled quote'],
 'edit.unsaved':['Modifications non enregistrées','تغييرات غير محفوظة','Unsaved changes'],
+'edit.collapse':['Réduire ou déplier cette section','اطوِ أو افتح هذا القسم','Collapse or expand this section'],
 'val.quoteCustomer':['Choisissez un client avant d\'enregistrer','حدد الزبون قبل الحفظ','Choose a client before saving'],
 'val.quoteLines':['Ajoutez au moins une ligne avec un prix','أضف سطراً واحداً على الأقل بثمن','Add at least one line with a price'],
 'ai.nothing':['Rien de chiffrable trouvé','لا يوجد ما يمكن تسعيره','Nothing priceable found'],
@@ -1531,7 +1532,7 @@ function applyI18n(){
 }
 function applyDir(){
   const l=lang();
-  document.documentElement.lang=l;
+  document.documentElement.lang=Store.locale(l);
   document.documentElement.dir=l==='ar'?'rtl':'ltr';
   $$('.lang-switch button').forEach(b=>b.classList.toggle('active',b.dataset.lang===l));
   applyI18n();
@@ -2076,6 +2077,7 @@ function fld(path,label,opts){
   const cls=opts.full?' style="grid-column:1/-1"':'';
   const id='f_'+path.replace(/\./g,'_');
   if(type==='textarea') return '<div class="field"'+cls+'><label for="'+id+'">'+esc(label)+'</label><textarea id="'+id+'" data-bind="'+path+'" rows="'+(opts.rows||3)+'" placeholder="'+esc(opts.ph||'')+'">'+esc(v||'')+'</textarea></div>';
+  if(type==='date') return '<div class="field"'+cls+'><label for="'+id+'">'+esc(label)+'</label><input id="'+id+'" data-bind="'+path+'" type="date" lang="'+esc(Store.locale(I18N.getLang()))+'" value="'+esc(v==null?'':v)+'"></div>';
   if(type==='select') return '<div class="field"'+cls+'><label for="'+id+'">'+esc(label)+'</label><select id="'+id+'" data-bind="'+path+'">'+opts.options.map(o=>'<option value="'+esc(o[0])+'"'+(String(v)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></div>';
   const ltr=opts.ltr?' dir="ltr" style="text-align:end"':'';
   return '<div class="field"'+cls+'><label for="'+id+'">'+esc(label)+'</label><input id="'+id+'" data-bind="'+path+'" type="'+type+'"'+ltr+(opts.step?' step="'+opts.step+'"':'')+' value="'+esc(v==null?'':v)+'" placeholder="'+esc(opts.ph||'')+'"></div>';
@@ -2128,7 +2130,7 @@ function editorHTML(){
     '<input data-bind="charges.'+i+'.vat" data-type="num" type="number" step="0.1" value="'+(c.vat!=null?c.vat:S().settings.defaults.vat)+'">'+
     '<button class="del" data-act="charge-del" data-idx="'+i+'">✕</button></div>').join('');
   const tplList=Doc.TPL.map(x=>'<button class="tpl-card'+(W.template===x.id?' active':'')+'" data-act="tpl-set" data-tpl="'+x.id+'" style="padding:0"><div class="tpl-meta" style="padding:7px 9px;font-size:11.5px"><span>'+esc(t('doc.tpl.'+x.id))+'</span><span class="tpl-dot" style="background:'+x.dot+'"></span></div></button>').join('');
-  return ''+
+  return decoratePanels(''+
   '<div class="row" style="margin-bottom:14px;gap:8px">'+
     '<button class="btn btn-sm" data-act="back">← '+esc(t('action.back'))+'</button>'+
     '<div style="min-width:0"><div style="font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(W.number||t('edit.untitled'))+'</div>'+
@@ -2214,7 +2216,19 @@ function editorHTML(){
         '<div id="ai-out" style="margin-top:10px"></div>'+
       '</div></div>'+
     '<div class="panel"><div class="panel-head"><h3>'+esc(t('tpl.preview'))+'</h3></div><div class="panel-body" style="padding:8px"><div id="mini-preview" class="doc-wrap" style="padding:6px;max-height:330px;overflow:hidden"></div></div></div>'+
-  '</div></div>';
+  '</div></div>');
+}
+/* panel ids, a collapse toggle on each, and the phone order: items, assistant, totals */
+const PANEL_IDS=['company','client','details','items','extras','notes','totals','template','ai','preview'];
+function panelsState(){ try{ return JSON.parse(localStorage.getItem('prodevis.panels')||'{}')||{}; }catch(e){ return {}; } }
+function panelsSave(st){ try{ localStorage.setItem('prodevis.panels',JSON.stringify(st)); }catch(e){} }
+function decoratePanels(html){
+  let i=0;
+  html=html.replace(/<div class="panel">/g,()=>'<div class="panel" data-panel="'+(PANEL_IDS[i++]||'x')+'">');
+  html=html.replace(/<div class="panel-head">/g,'<div class="panel-head"><button class="panel-toggle" data-act="panel-toggle" aria-label="'+esc(t('edit.collapse'))+'" aria-expanded="true">▾</button>');
+  const st=panelsState();
+  html=html.replace(/<div class="panel" data-panel="([a-z]+)">/g,(m,id)=>'<div class="panel'+(st[id]?' collapsed':'')+'" data-panel="'+id+'">');
+  return html;
 }
 function totalsHTML(tot){
   const cur=W.currency;
@@ -2313,7 +2327,7 @@ function bindInputs(root){
   });
 }
 
-window.Editor={render,load,q,get W(){return W;},setW(v){W=v;},totals,refreshTotals,rerenderLines,rerenderCharges,markDirty,isDirty,bindInputs,
+window.Editor={panelsState,panelsSave,render,load,q,get W(){return W;},setW(v){W=v;},totals,refreshTotals,rerenderLines,rerenderCharges,markDirty,isDirty,bindInputs,
   setDirty(v){dirty=v;},setRestored(v){restored=!!v;},saveDraft,scheduleDraft,clearDraft,getRestored(){return restored;},scheduleMini,getPath,setPath,clone,UNIT_OPTS,editorHTML,linesHTML,totalsHTML};
 /* the tab going to the background is how a phone loses a half-typed quote */
 window.addEventListener('pagehide',()=>{ if(dirty&&W) saveDraft(); });
@@ -2771,6 +2785,15 @@ document.addEventListener('click',e=>{
     'duplicate':()=>ed.duplicate(),
     'delete':()=>ed.del(),
     'draft-discard':()=>ed.draftDiscard(),
+    'panel-toggle':()=>{
+      const panel=el.closest('.panel'); if(!panel) return;
+      const id=panel.dataset.panel||'x';
+      const st=Editor.panelsState();
+      const now=!panel.classList.contains('collapsed');
+      panel.classList.toggle('collapsed',now);
+      st[id]=now; Editor.panelsSave(st);
+      const b=panel.querySelector('.panel-toggle'); if(b) b.setAttribute('aria-expanded',String(!now));
+    },
     'to-invoice':()=>ed.toInvoice(),
     'line-add':()=>ed.lineAdd(+el.dataset.sec),
     'line-del':()=>ed.lineDel(+el.dataset.sec,+el.dataset.item),
