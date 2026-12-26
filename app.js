@@ -172,6 +172,9 @@ const D = {
 'edit.documentLang':['Langue du document','لغة الوثيقة','Document language'],
 'edit.untitled':['Devis sans titre','عرض بدون عنوان','Untitled quote'],
 'edit.unsaved':['Modifications non enregistrées','تغييرات غير محفوظة','Unsaved changes'],
+'edit.paidReceived':['Acompte reçu','المبلغ المستلم','Deposit received'],
+'edit.remaining':['Reste à payer','الباقي للدفع','Remaining to pay'],
+'dash.due':['Reste à encaisser','الباقي للتحصيل','Outstanding'],
 'edit.draftRestored':['Brouillon non enregistré restauré','مسودة غير محفوظة تم استرجاعها','Unsaved draft restored'],
 'edit.draftDiscarded':['Brouillon ignoré','تم تجاهل المسودة','Draft discarded'],
 'action.discard':['Ignorer','تجاهل','Discard'],
@@ -586,7 +589,7 @@ function newQuote(){
     company:Object.assign({},S.settings.company),
     customer:{name:'',company:'',address:'',phone:'',email:'',taxId:'',ice:''},
     sections:[{id:uid(),name:'',items:[defaultItem()]}],
-    charges:[], globalDiscount:{type:'percent',value:0}, depositPct:Number(d.deposit)||0,
+    charges:[], globalDiscount:{type:'percent',value:0}, depositPct:Number(d.deposit)||0, paidAmount:0,
     paymentTerms:defaultTerms('payment',d.docLang||'fr',d.payment), deliveryTerms:defaultTerms('delivery',d.docLang||'fr',d.delivery), notes:'', exclusions:'',
     createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), history:[]
   };
@@ -682,12 +685,18 @@ function stats(){
     const t=computeTotals(q).ttc;
     if(st!=='archived'){ total+=t; if(st==='accepted') acceptedValue+=t; if(st==='draft'||st==='sent') openValue+=t; }
   });
+  let due=0;
+  S.quotes.forEach(q=>{
+    const st=effectiveStatus(q);
+    if(st==='archived'||st==='rejected') return;
+    if(st==='accepted'||(q.type==='invoice'&&st!=='draft')) due+=Math.max(0,computeTotals(q).ttc-(Number(q.paidAmount)||0));
+  });
   const decided=by.accepted+by.rejected;
   const conv=decided>0?Math.round(by.accepted/decided*100):0;
   const months=[];
   for(let i=5;i>=0;i--){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-i); const k=d.toISOString().slice(0,7); months.push({key:k,label:d.toLocaleDateString('fr-FR',{month:'short'}),count:0,value:0}); }
   S.quotes.forEach(q=>{ const m=months.find(x=>x.key===monthKey(q.issueDate)); if(m){ m.count++; m.value+=computeTotals(q).ttc; } });
-  return {by,total,acceptedValue,openValue,conv,months,count:all.length};
+  return {by,total,acceptedValue,openValue,due,conv,months,count:all.length};
 }
 function resetAll(){ S=emptyState(); localStorage.removeItem(KEY); saveNow(); }
 function exportJSON(){ return JSON.stringify({app:'pro-devis',v:1,exportedAt:new Date().toISOString(),state:S},null,2); }
@@ -1556,6 +1565,7 @@ function viewDashboard(){
     kpi(t('dash.totalQuotes'),st.count,'accent')+
     kpi(t('dash.totalValue'),'<span class="sm">'+m(st.total)+'</span>')+
     kpi(t('dash.acceptedValue'),'<span class="sm">'+m(st.acceptedValue)+'</span>')+
+    kpi(t('dash.due'),'<span class="sm">'+m(st.due)+'</span>')+
     kpi(t('dash.conversion'),st.conv+'%')+
   '</div>'+
   followCard+
@@ -2150,6 +2160,7 @@ function editorHTML(){
           '<div class="field"><label>'+esc(t('edit.globalDiscount'))+'</label><div class="row" style="gap:6px"><select data-bind="globalDiscount.type" style="max-width:90px"><option value="percent"'+(W.globalDiscount.type==='percent'?' selected':'')+'>%</option><option value="amount"'+(W.globalDiscount.type==='amount'?' selected':'')+'>'+esc(cur)+'</option></select>'+
             '<input data-bind="globalDiscount.value" data-type="num" type="number" step="0.01" value="'+(Number(W.globalDiscount.value)||0)+'"></div></div>'+
           fld('depositPct',t('edit.deposit'),{type:'number',step:'1'})+
+          fld('paidAmount',t('edit.paidReceived'),{type:'number',step:'0.01'})+
         '</div>'+
       '</div></div>'+
     '<div class="panel"><div class="panel-head"><span class="step">6</span><h3>'+esc(t('edit.notes'))+'</h3></div>'+
@@ -2194,6 +2205,11 @@ function totalsHTML(tot){
   if(tot.deposit>0){
     rows.push('<div class="tr muted"><span>'+esc(t('edit.depositAmount'))+' '+esc(Store.fmtNum(W.depositPct,0))+'%</span><span class="num">'+esc(m(tot.deposit,cur))+'</span></div>');
     rows.push('<div class="tr"><span>'+esc(t('edit.balance'))+'</span><strong class="num">'+esc(m(tot.balance,cur))+'</strong></div>');
+  }
+  const paid=Number(W.paidAmount)||0;
+  if(paid>0){
+    rows.push('<div class="tr"><span>'+esc(t('edit.paidReceived'))+'</span><strong class="num">'+esc(m(paid,cur))+'</strong></div>');
+    rows.push('<div class="tr big"><span>'+esc(t('edit.remaining'))+'</span><span class="num">'+esc(m(Math.max(0,tot.ttc-paid),cur))+'</span></div>');
   }
   rows.push('<div class="tr muted small"><span>'+esc(t('common.language'))+'</span><span>'+esc((W.lang||'fr').toUpperCase())+' · '+esc(t('doc.tpl.'+(W.template||'modern')))+'</span></div>');
   return rows.join('');
