@@ -1621,7 +1621,7 @@ function viewQuotes(){
       '<td class="num nowrap" style="font-weight:700">'+esc(m(tot.ttc,q.currency))+'</td>'+
       '<td class="num nowrap">'+(Store.effectiveStatus(q)==='accepted'?esc(m(Math.max(0,tot.ttc-(Number(q.paidAmount)||0)),q.currency)):'')+'</td>'+
       '<td>'+pill(Store.effectiveStatus(q))+'</td>'+
-      '<td class="nowrap"><a class="btn btn-sm" href="#/quote/'+q.id+'">'+esc(t('action.open'))+'</a></td></tr>';
+      '<td class="nowrap hide-sm"><a class="btn btn-sm" href="#/quote/'+q.id+'">'+esc(t('action.open'))+'</a></td></tr>';
   }).join('');
   wrap.innerHTML=
   '<div class="row" style="margin-bottom:14px"><h1 style="font-size:22px">'+esc(t('quotes.title'))+'</h1><div class="spacer"></div><button class="btn btn-primary" data-act="new">'+esc(t('action.newQuote'))+'</button></div>'+
@@ -1636,7 +1636,7 @@ function viewQuotes(){
     '<select id="f-sort" style="max-width:170px"><option value="date"'+(qf.sort==='date'?' selected':'')+'>'+esc(t('quotes.sortDate'))+'</option><option value="amount"'+(qf.sort==='amount'?' selected':'')+'>'+esc(t('quotes.sortAmount'))+'</option><option value="customer"'+(qf.sort==='customer'?' selected':'')+'>'+esc(t('quotes.sortCustomer'))+'</option></select>'+
     '<label class="check"><input type="checkbox" id="f-archived" '+(qf.archived?'checked':'')+'>'+esc(t('quotes.showArchived'))+'</label>'+
   '</div>'+
-  (list.length? '<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>'+esc(t('common.number'))+'</th><th>'+esc(t('common.customer'))+'</th><th class="hide-sm">'+esc(t('edit.projectTitle'))+'</th><th class="right">'+esc(t('common.total'))+'</th><th class="right">'+esc(t('quotes.remaining'))+'</th><th>'+esc(t('common.status'))+'</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+  (list.length? '<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>'+esc(t('common.number'))+'</th><th>'+esc(t('common.customer'))+'</th><th class="hide-sm">'+esc(t('edit.projectTitle'))+'</th><th class="right">'+esc(t('common.total'))+'</th><th class="right">'+esc(t('quotes.remaining'))+'</th><th>'+esc(t('common.status'))+'</th><th class="hide-sm"></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
    : '<div class="card"><div class="empty"><div class="big">▦</div><h3>'+esc(t('quotes.emptyTitle'))+'</h3><p>'+esc(t('quotes.emptyText'))+'</p><button class="btn btn-primary" data-act="new">'+esc(t('action.newQuote'))+'</button></div></div>');
   setTimeout(()=>{
     const q=$('#f-q'); if(q) q.addEventListener('input',e=>{ qf.q=e.target.value; refreshList(); });
