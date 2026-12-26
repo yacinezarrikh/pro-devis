@@ -138,7 +138,7 @@ table.tbl tbody tr:hover{background:#fafbfe}
 .pill.accepted{background:var(--ok-soft);color:var(--ok)}
 .pill.rejected{background:var(--bad-soft);color:var(--bad)}
 .pill.expired{background:var(--warn-soft);color:var(--warn)}
-.pill.archived{background:#f1f5f9;color:#94a3b8}
+.pill.archived{background:#f1f5f9;color:#475569}
 .empty{padding:48px 20px;text-align:center;color:var(--ink-3)}
 .empty .big{font-size:30px;margin-bottom:8px;opacity:.5}
 .empty h3{font-size:16px;color:var(--ink);margin-bottom:6px}
@@ -288,7 +288,7 @@ table.tbl tbody tr:hover{background:#fafbfe}
 .doc .d-sign{margin-top:auto;padding-top:16px;display:flex;gap:16px;align-items:flex-end}
 .doc .d-sign .box{flex:1;border:1px dashed #c3cad6;border-radius:6px;padding:8px 10px;min-height:74px;font-size:8.8px;color:#667085}
 .doc .d-sign .box b{display:block;font-size:9.2px;color:#344054;margin-bottom:2px}
-.doc .d-sign .stamp{flex:0 0 130px;border:1px dashed #c3cad6;border-radius:6px;min-height:74px;display:grid;place-items:center;font-size:8.5px;color:#98a2b3;text-align:center;padding:6px}
+.doc .d-sign .stamp{flex:0 0 130px;border:1px dashed #c3cad6;border-radius:6px;min-height:74px;display:grid;place-items:center;font-size:8.5px;color:#667085;text-align:center;padding:6px}
 .doc .d-cont{display:flex;align-items:center;justify-content:space-between;font-size:8.5px;color:#667085;margin-bottom:8px;border-bottom:1px solid var(--d-line);padding-bottom:6px}
 .doc .d-cont b{font-size:9.5px;color:var(--d-ink)}
 
