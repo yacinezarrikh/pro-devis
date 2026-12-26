@@ -424,8 +424,10 @@ html[dir="rtl"] .privacy-list{padding-inline-start:0;padding-inline-end:20px}
 @media(max-width:760px){
   .btn,.btn-sm{min-height:44px;padding-top:10px;padding-bottom:10px}
   .icon-btn{width:44px;height:44px;flex:none}
-  .lang-switch{padding:4px;gap:4px}
+  .lang-switch{padding:0;gap:2px}
   .lang-switch button{min-width:44px;min-height:44px;font-size:12.5px;padding:8px 10px}
+  /* keep the pill inside the 56px bar instead of touching the top edge */
+  .topbar .lang-switch{height:44px}
   select,input[type=text],input[type=date],input[type=number],input[type=email],input[type=tel],input[type=color],textarea{min-height:44px}
   .line-row .del{min-width:36px;min-height:44px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;padding:0}
   .line-row .c-acts{gap:0}
