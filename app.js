@@ -2112,7 +2112,7 @@ function lineRow(secIdx,itIdx,it){
       '<button class="del" data-act="ai-improve" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('ai.improve'))+'">✦</button>'+
       '<button class="del" data-act="line-up" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.moveUp'))+'">▲</button>'+
       '<button class="del" data-act="line-down" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.moveDown'))+'">▼</button>'+
-      '<button class="del" data-act="line-del" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.deleteLine'))+'" style="min-width:26px;font-size:14px">✕</button>'+
+      '<button class="del" data-act="line-del" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.deleteLine'))+'" style="font-size:14px">✕</button>'+
     '</div></div>';
 }
 function linesHTML(){

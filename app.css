@@ -403,19 +403,19 @@ html[dir="rtl"] .privacy-list{padding-inline-start:0;padding-inline-end:20px}
 /* touch: on a phone every control the thumb has to hit gets a real target */
 @media(max-width:760px){
   .btn,.btn-sm{min-height:44px;padding-top:10px;padding-bottom:10px}
-  .icon-btn{width:44px;height:44px}
+  .icon-btn{width:44px;height:44px;flex:none}
   .lang-switch{padding:4px;gap:4px}
-  .lang-switch button{min-width:44px;min-height:38px;font-size:12.5px;padding:8px 10px}
-  select,input[type=text],input[type=date],input[type=number],input[type=email],input[type=tel],textarea{min-height:44px}
-  .line-row .del{min-width:38px;min-height:38px;font-size:15px}
-  .line-row .c-acts{gap:3px}
+  .lang-switch button{min-width:44px;min-height:44px;font-size:12.5px;padding:8px 10px}
+  select,input[type=text],input[type=date],input[type=number],input[type=email],input[type=tel],input[type=color],textarea{min-height:44px}
+  .line-row .del{min-width:36px;min-height:44px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+  .line-row .c-acts{gap:0}
+  .line-row .del[data-act="line-del"]{min-width:44px;font-size:15px}
+  .line-block-head .btn-sm{min-width:44px}
   .panel-toggle{min-width:44px;min-height:44px}
   .qcard{padding:13px 14px}
   .bottomnav a{padding:9px 2px}
   .tab,.tabs button{min-height:44px}
-}
-  .lang-switch button{min-height:44px}
-  .icon-btn{flex:none}
   .tpl-card{min-height:44px}
-  .panel-head>a.small{padding:10px 8px;margin:-10px -8px}
+  .panel-head>a.small{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin:0 -8px}
   .tbl .btn-danger{min-width:44px;min-height:44px}
+}
