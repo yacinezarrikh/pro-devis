@@ -178,6 +178,7 @@ const D = {
 'ai.nothing':['Rien de chiffrable trouvé','لا يوجد ما يمكن تسعيره','Nothing priceable found'],
 'edit.paidReceived':['Acompte reçu','المبلغ المستلم','Deposit received'],
 'edit.remaining':['Reste à payer','الباقي للدفع','Remaining to pay'],
+'quotes.filters':['Filtres','تصفية','Filters'],
 'quotes.remaining':['Reste','الباقي','Due'],
 'dash.due':['Reste à encaisser','الباقي للتحصيل','Outstanding'],
 'edit.draftRestored':['Brouillon non enregistré restauré','مسودة غير محفوظة تم استرجاعها','Unsaved draft restored'],
@@ -1603,7 +1604,7 @@ function viewDashboard(){
 }
 
 /* ---------------- quotes list ---------------- */
-let qf={q:'',status:'',customer:'',from:'',to:'',sort:'date',archived:false,type:'quote'};
+let qf={q:'',status:'',customer:'',from:'',to:'',sort:'date',archived:false,type:'quote',open:false};
 function viewQuotes(){
   const wrap=document.createElement('div');
   const all=S().quotes.filter(q=>(q.type||'quote')===qf.type);
@@ -1648,14 +1649,17 @@ function viewQuotes(){
   '<div class="row" style="margin-bottom:14px"><h1 style="font-size:22px">'+esc(t('quotes.title'))+'</h1><div class="spacer"></div><button class="btn btn-primary" data-act="new">'+esc(t('action.newQuote'))+'</button></div>'+
   '<div class="tabs"><button data-act="tab" data-type="quote" class="'+(qf.type==='quote'?'active':'')+'">'+esc(t('quotes.devis'))+' ('+S().quotes.filter(q=>(q.type||'quote')==='quote').length+')</button>'+
   '<button data-act="tab" data-type="invoice" class="'+(qf.type==='invoice'?'active':'')+'">'+esc(t('quotes.invoices'))+' ('+S().quotes.filter(q=>q.type==='invoice').length+')</button></div>'+
-  '<div class="toolbar">'+
+  '<div class="toolbar'+(qf.open?' open':'')+'">'+
     '<div class="search"><input id="f-q" type="text" placeholder="'+esc(t('quotes.searchPh'))+'" value="'+esc(qf.q)+'"></div>'+
+    '<button class="btn btn-sm filters-toggle" data-act="filters-toggle">'+esc(t('quotes.filters'))+(activeFilters()?' ('+activeFilters()+')':'')+' ▾</button>'+
+    '<div class="toolbar-more">'+
     '<select id="f-status" style="max-width:150px"><option value="">'+esc(t('quotes.filterStatus'))+'</option>'+['draft','sent','accepted','rejected','expired'].map(s=>'<option value="'+s+'"'+(qf.status===s?' selected':'')+'>'+esc(t('status.'+s))+'</option>').join('')+'</select>'+
     '<select id="f-customer" style="max-width:170px"><option value="">'+esc(t('quotes.filterCustomer'))+'</option>'+customers.map(c=>'<option '+(qf.customer===c?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select>'+
     '<input id="f-from" type="date" value="'+esc(qf.from)+'" style="max-width:150px" title="'+esc(t('quotes.filterFrom'))+'">'+
     '<input id="f-to" type="date" value="'+esc(qf.to)+'" style="max-width:150px" title="'+esc(t('quotes.filterTo'))+'">'+
     '<select id="f-sort" style="max-width:170px"><option value="date"'+(qf.sort==='date'?' selected':'')+'>'+esc(t('quotes.sortDate'))+'</option><option value="amount"'+(qf.sort==='amount'?' selected':'')+'>'+esc(t('quotes.sortAmount'))+'</option><option value="customer"'+(qf.sort==='customer'?' selected':'')+'>'+esc(t('quotes.sortCustomer'))+'</option></select>'+
     '<label class="check"><input type="checkbox" id="f-archived" '+(qf.archived?'checked':'')+'>'+esc(t('quotes.showArchived'))+'</label>'+
+    '</div>'+
   '</div>'+
   (list.length? '<div class="qcards">'+cards+'</div><div class="card tbl-wrap qtable"><table class="tbl"><thead><tr><th>'+esc(t('common.number'))+'</th><th>'+esc(t('common.customer'))+'</th><th class="hide-sm">'+esc(t('edit.projectTitle'))+'</th><th class="right">'+esc(t('common.total'))+'</th><th class="right">'+esc(t('quotes.remaining'))+'</th><th>'+esc(t('common.status'))+'</th><th class="hide-sm"></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
    : '<div class="card"><div class="empty"><div class="big">▦</div><h3>'+esc(t('quotes.emptyTitle'))+'</h3><p>'+esc(t('quotes.emptyText'))+'</p><button class="btn btn-primary" data-act="new">'+esc(t('action.newQuote'))+'</button></div></div>');
@@ -1667,6 +1671,11 @@ function viewQuotes(){
     const a=$('#f-archived'); if(a) a.addEventListener('change',ev=>{ qf.archived=ev.target.checked; refreshList(); });
   },0);
   return wrap;
+}
+function activeFilters(){
+  let n=0;
+  if(qf.status)n++; if(qf.customer)n++; if(qf.from)n++; if(qf.to)n++; if(qf.sort&&qf.sort!=='date')n++; if(qf.archived)n++;
+  return n;
 }
 function refreshList(){
   const root=$('#view');
@@ -2776,6 +2785,7 @@ document.addEventListener('click',e=>{
     'new':()=>UI.go('#/quote/new'),
     'back':()=>UI.go('#/quotes'),
     'tab':()=>{ UI.qf.type=el.dataset.type; UI.render(); },
+    'filters-toggle':()=>{ UI.qf.open=!UI.qf.open; const bar=el.closest('.toolbar'); if(bar){ bar.classList.toggle('open',UI.qf.open); el.textContent=el.textContent.replace(/[▾▴]/,'')+(UI.qf.open?'▴':'▾'); } },
     'save':()=>ed.save(),
     'preview':()=>ed.preview(),
     'pdf':()=>ed.downloadPDF(),
