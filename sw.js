@@ -1,12 +1,14 @@
 /* PRO DEVIS service worker — the app shell works with no network.
    Cross-origin calls (Gemini, Supabase) are never cached or intercepted. */
-const VERSION='prodevis-v43';
-const SHELL=['./','./index.html','./app.css?v=43','./app.js?v=43','./vendor.js?v=43','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const VERSION='prodevis-v44';
+const SHELL=['./','./index.html','./app.css?v=44','./app.js?v=44','./vendor.js?v=44','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',ev=>{
   ev.waitUntil(caches.open(VERSION).then(c=>c.addAll(SHELL)).catch(()=>{}).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',ev=>{
-  ev.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+  /* several apps live on yacinezarrikh.github.io: only ever touch our own caches.
+     Deleting every key on the origin wipes the offline copy of the neighbouring apps. */
+  ev.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.indexOf('prodevis-')===0&&k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
 self.addEventListener('fetch',ev=>{
   const req=ev.request;
