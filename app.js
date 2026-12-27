@@ -74,6 +74,7 @@ const D = {
 'common.lineTotal':['Total HT','المجموع','Line total'],
 'common.ref':['Réf.','المرجع','Ref.'],
 'status.draft':['Brouillon','مسودة','Draft'],
+'edit.lineN':['ligne {n}','السطر {n}','line {n}'],
 'edit.numberOnSave':['Le numéro sera attribué à l\'enregistrement','سيُمنح الرقم عند الحفظ','The number is assigned when you save'],
 'status.sent':['Envoyé','مُرسل','Sent'],
 'status.accepted':['Accepté','مقبول','Accepted'],
@@ -263,6 +264,7 @@ const D = {
 'sample.item3':['Pose carrelage et finitions','تركيب الزليج و التشطيب','Tile laying and finishing'],
 'sample.terms':['Acompte 30% à la commande, solde à la livraison.','تسبيق 30% عند الطلب، و الباقي عند التسليم.','30% deposit on order, balance on delivery.'],
 'sample.delivery':['10 jours ouvrables','10 أيام عمل','10 working days'],
+'share.compactNote':['Devis long : le détail des lignes est dans le PDF joint.','عرض طويل: تفاصيل السطور في ملف PDF المرفق.','Long quote: the itemised lines are in the attached PDF.'],
 'sample.company':['Atelier Exemple','ورشة نموذجية','Sample Workshop'],
 'sample.companyAddr':['12 rue des Artisans, Casablanca','12 زنقة الصناع، الدار البيضاء','12 rue des Artisans, Casablanca'],
 'sample.customer':['Société Al Amal','مؤسسة الأمل','Al Amal Company'],
@@ -1551,7 +1553,7 @@ function pill(st){
 }
 function statusSelect(q,onChange){
   const opts=['draft','sent','accepted','rejected'].map(s=>'<option value="'+s+'"'+(q.status===s?' selected':'')+'>'+esc(t('status.'+s))+'</option>').join('');
-  return '<select data-status-for="'+q.id+'" style="max-width:140px;padding:6px 9px;font-size:12.5px">'+opts+'</select>';
+  return '<select data-status-for="'+q.id+'" aria-label="'+esc(t('common.status'))+'" style="max-width:140px;padding:6px 9px;font-size:12.5px">'+opts+'</select>';
 }
 
 /* ---------------- router ---------------- */
@@ -1705,14 +1707,14 @@ function viewQuotes(){
   '<div class="tabs"><button data-act="tab" data-type="quote" class="'+(qf.type==='quote'?'active':'')+'">'+esc(t('quotes.devis'))+' ('+S().quotes.filter(q=>(q.type||'quote')==='quote').length+')</button>'+
   '<button data-act="tab" data-type="invoice" class="'+(qf.type==='invoice'?'active':'')+'">'+esc(t('quotes.invoices'))+' ('+S().quotes.filter(q=>q.type==='invoice').length+')</button></div>'+
   '<div class="toolbar'+(qf.open?' open':'')+'">'+
-    '<div class="search"><input id="f-q" type="text" placeholder="'+esc(t('quotes.searchPh'))+'" value="'+esc(qf.q)+'"></div>'+
+    '<div class="search"><input id="f-q" type="text" aria-label="'+esc(t('quotes.searchPh'))+'" placeholder="'+esc(t('quotes.searchPh'))+'" value="'+esc(qf.q)+'"></div>'+
     '<button class="btn btn-sm filters-toggle" data-act="filters-toggle">'+esc(t('quotes.filters'))+(activeFilters()?' ('+activeFilters()+')':'')+' ▾</button>'+
     '<div class="toolbar-more">'+
-    '<select id="f-status" style="max-width:150px"><option value="">'+esc(t('quotes.filterStatus'))+'</option>'+['draft','sent','accepted','rejected','expired'].map(s=>'<option value="'+s+'"'+(qf.status===s?' selected':'')+'>'+esc(t('status.'+s))+'</option>').join('')+'</select>'+
-    '<select id="f-customer" style="max-width:170px"><option value="">'+esc(t('quotes.filterCustomer'))+'</option>'+customers.map(c=>'<option '+(qf.customer===c?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select>'+
-    '<input id="f-from" type="date" value="'+esc(qf.from)+'" style="max-width:150px" title="'+esc(t('quotes.filterFrom'))+'">'+
-    '<input id="f-to" type="date" value="'+esc(qf.to)+'" style="max-width:150px" title="'+esc(t('quotes.filterTo'))+'">'+
-    '<select id="f-sort" style="max-width:170px"><option value="date"'+(qf.sort==='date'?' selected':'')+'>'+esc(t('quotes.sortDate'))+'</option><option value="amount"'+(qf.sort==='amount'?' selected':'')+'>'+esc(t('quotes.sortAmount'))+'</option><option value="customer"'+(qf.sort==='customer'?' selected':'')+'>'+esc(t('quotes.sortCustomer'))+'</option></select>'+
+    '<select id="f-status" aria-label="'+esc(t('quotes.filterStatus'))+'" style="max-width:150px"><option value="">'+esc(t('quotes.filterStatus'))+'</option>'+['draft','sent','accepted','rejected','expired'].map(s=>'<option value="'+s+'"'+(qf.status===s?' selected':'')+'>'+esc(t('status.'+s))+'</option>').join('')+'</select>'+
+    '<select id="f-customer" aria-label="'+esc(t('quotes.filterCustomer'))+'" style="max-width:170px"><option value="">'+esc(t('quotes.filterCustomer'))+'</option>'+customers.map(c=>'<option '+(qf.customer===c?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select>'+
+    '<input id="f-from" type="date" aria-label="'+esc(t('quotes.filterFrom'))+'" value="'+esc(qf.from)+'" style="max-width:150px" title="'+esc(t('quotes.filterFrom'))+'">'+
+    '<input id="f-to" type="date" aria-label="'+esc(t('quotes.filterTo'))+'" value="'+esc(qf.to)+'" style="max-width:150px" title="'+esc(t('quotes.filterTo'))+'">'+
+    '<select id="f-sort" aria-label="'+esc(t('quotes.sortDate'))+'" style="max-width:170px"><option value="date"'+(qf.sort==='date'?' selected':'')+'>'+esc(t('quotes.sortDate'))+'</option><option value="amount"'+(qf.sort==='amount'?' selected':'')+'>'+esc(t('quotes.sortAmount'))+'</option><option value="customer"'+(qf.sort==='customer'?' selected':'')+'>'+esc(t('quotes.sortCustomer'))+'</option></select>'+
     '<label class="check"><input type="checkbox" id="f-archived" '+(qf.archived?'checked':'')+'>'+esc(t('quotes.showArchived'))+'</label>'+
     '</div>'+
   '</div>'+
@@ -2158,25 +2160,25 @@ function lineRow(secIdx,itIdx,it){
   const tot=Store.round2((Number(it.qty)||0)*(Number(it.price)||0)*(1-(Number(it.discount)||0)/100));
   const lb=k=>'<span class="lbl only-mobile">'+esc(k)+'</span>';
   return '<div class="line-row" data-sec="'+secIdx+'" data-item="'+itIdx+'">'+
-    '<div class="c-desc"><input data-bind="sections.'+secIdx+'.items.'+itIdx+'.description" value="'+esc(it.description||'')+'" placeholder="'+esc(t('common.description'))+'">'+(it.needsPrice?'<span class="pill rejected need-price" style="margin-inline-start:6px;white-space:nowrap">'+esc(t('edit.needsPrice'))+'</span>':'')+'</div>'+
-    '<div class="c-qty">'+lb(t('common.qty'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.qty" data-type="num" type="number" step="0.01" value="'+(Number(it.qty)||0)+'" aria-label="'+esc(t('common.qty'))+'"></div>'+
-    '<div class="c-unit">'+lb(t('common.unit'))+'<select data-bind="sections.'+secIdx+'.items.'+itIdx+'.unit">'+UNIT_OPTS.map(u=>'<option value="'+u[0]+'"'+(it.unit===u[0]?' selected':'')+'>'+esc(u[1])+'</option>').join('')+'</select></div>'+
-    '<div class="c-price">'+lb(t('common.price'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.price" data-type="num" type="number" step="0.01" value="'+(it.needsPrice?'':(Number(it.price)||0))+'" aria-label="'+esc(t('common.price'))+'"></div>'+
-    '<div class="c-disc">'+lb(t('common.discount'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.discount" data-type="num" type="number" step="0.1" value="'+(Number(it.discount)||0)+'" aria-label="'+esc(t('common.discount'))+'"></div>'+
-    '<div class="c-vat">'+lb(t('common.vat'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.vat" data-type="num" type="number" step="0.1" value="'+(Number(it.vat)||0)+'" aria-label="'+esc(t('common.vat'))+'"></div>'+
+    '<div class="c-desc"><input data-bind="sections.'+secIdx+'.items.'+itIdx+'.description" aria-label="'+esc(t('common.description'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'" value="'+esc(it.description||'')+'" placeholder="'+esc(t('common.description'))+'">'+(it.needsPrice?'<span class="pill rejected need-price" style="margin-inline-start:6px;white-space:nowrap">'+esc(t('edit.needsPrice'))+'</span>':'')+'</div>'+
+    '<div class="c-qty">'+lb(t('common.qty'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.qty" data-type="num" type="number" step="0.01" value="'+(Number(it.qty)||0)+'" aria-label="'+esc(t('common.qty'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'"></div>'+
+    '<div class="c-unit">'+lb(t('common.unit'))+'<select data-bind="sections.'+secIdx+'.items.'+itIdx+'.unit" aria-label="'+esc(t('common.unit'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'">'+UNIT_OPTS.map(u=>'<option value="'+u[0]+'"'+(it.unit===u[0]?' selected':'')+'>'+esc(u[1])+'</option>').join('')+'</select></div>'+
+    '<div class="c-price">'+lb(t('common.price'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.price" data-type="num" type="number" step="0.01" value="'+(it.needsPrice?'':(Number(it.price)||0))+'" aria-label="'+esc(t('common.price'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'"></div>'+
+    '<div class="c-disc">'+lb(t('common.discount'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.discount" data-type="num" type="number" step="0.1" value="'+(Number(it.discount)||0)+'" aria-label="'+esc(t('common.discount'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'"></div>'+
+    '<div class="c-vat">'+lb(t('common.vat'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.vat" data-type="num" type="number" step="0.1" value="'+(Number(it.vat)||0)+'" aria-label="'+esc(t('common.vat'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'"></div>'+
     '<div class="c-tot"><span class="muted small only-mobile">'+esc(t('common.lineTotal'))+'</span><span class="tot">'+esc(m(tot,W.currency))+'</span></div>'+
     '<div class="c-acts" style="display:flex;gap:2px;justify-content:flex-end">'+
-      '<button class="del" data-act="ai-improve" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('ai.improve'))+'">✦</button>'+
-      '<button class="del" data-act="line-up" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.moveUp'))+'">▲</button>'+
-      '<button class="del" data-act="line-down" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.moveDown'))+'">▼</button>'+
-      '<button class="del" data-act="line-del" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.deleteLine'))+'" style="font-size:14px">✕</button>'+
+      '<button class="del" data-act="ai-improve" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('ai.improve'))+'" aria-label="'+esc(t('ai.improve'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'">✦</button>'+
+      '<button class="del" data-act="line-up" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.moveUp'))+'" aria-label="'+esc(t('edit.moveUp'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'">▲</button>'+
+      '<button class="del" data-act="line-down" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.moveDown'))+'" aria-label="'+esc(t('edit.moveDown'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'">▼</button>'+
+      '<button class="del" data-act="line-del" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('edit.deleteLine'))+'" aria-label="'+esc(t('edit.deleteLine'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'" style="font-size:14px">✕</button>'+
     '</div></div>';
 }
 function linesHTML(){
   return (W.sections||[]).map((sec,si)=>{
     const secTot=Store.round2((sec.items||[]).reduce((s,it)=>s+(Number(it.qty)||0)*(Number(it.price)||0)*(1-(Number(it.discount)||0)/100),0));
     return '<div class="line-block"><div class="line-block-head">'+
-      '<input data-bind="sections.'+si+'.name" value="'+esc(sec.name||'')+'" placeholder="'+esc(t('edit.sectionName'))+'" style="flex:1">'+
+      '<input data-bind="sections.'+si+'.name" aria-label="'+esc(t('edit.sectionName'))+'" value="'+esc(sec.name||'')+'" placeholder="'+esc(t('edit.sectionName'))+'" style="flex:1">'+
       '<span class="muted small nowrap">'+esc(m(secTot,W.currency))+'</span>'+
       '<button class="btn btn-sm" data-act="sec-del" data-sec="'+si+'" title="'+esc(t('action.delete'))+'">✕</button></div>'+
       '<div class="line-block-body">'+
@@ -2193,7 +2195,7 @@ function editorHTML(){
   const tot=totals();
   const cur=W.currency;
   const charges=(W.charges||[]).map((c,i)=>'<div class="line-row" style="grid-template-columns:2fr .8fr .5fr 32px;padding:6px 10px" data-charge="'+i+'">'+
-    '<input data-bind="charges.'+i+'.label" value="'+esc(c.label||'')+'" placeholder="'+esc(t('edit.chargeLabel'))+'">'+
+    '<input data-bind="charges.'+i+'.label" aria-label="'+esc(t('edit.chargeLabel'))+'" value="'+esc(c.label||'')+'" placeholder="'+esc(t('edit.chargeLabel'))+'">'+
     '<input data-bind="charges.'+i+'.amount" data-type="num" type="number" step="0.01" value="'+(Number(c.amount)||0)+'">'+
     '<input data-bind="charges.'+i+'.vat" data-type="num" type="number" step="0.1" value="'+(c.vat!=null?c.vat:S().settings.defaults.vat)+'">'+
     '<button class="del" data-act="charge-del" data-idx="'+i+'">✕</button></div>').join('');
@@ -2249,8 +2251,8 @@ function editorHTML(){
         '<div id="charges-body">'+charges+'</div>'+
         '<div class="row" style="margin:8px 0 14px"><button class="btn btn-sm" data-act="charge-add">'+esc(t('action.addCharge'))+'</button></div>'+
         '<div class="grid g3">'+
-          '<div class="field"><label>'+esc(t('edit.globalDiscount'))+'</label><div class="row" style="gap:6px"><select data-bind="globalDiscount.type" style="max-width:90px"><option value="percent"'+(W.globalDiscount.type==='percent'?' selected':'')+'>%</option><option value="amount"'+(W.globalDiscount.type==='amount'?' selected':'')+'>'+esc(cur)+'</option></select>'+
-            '<input data-bind="globalDiscount.value" data-type="num" type="number" step="0.01" value="'+(Number(W.globalDiscount.value)||0)+'"></div></div>'+
+          '<div class="field"><label>'+esc(t('edit.globalDiscount'))+'</label><div class="row" style="gap:6px"><select data-bind="globalDiscount.type" aria-label="'+esc(t('edit.globalDiscount'))+'" style="max-width:90px"><option value="percent"'+(W.globalDiscount.type==='percent'?' selected':'')+'>%</option><option value="amount"'+(W.globalDiscount.type==='amount'?' selected':'')+'>'+esc(cur)+'</option></select>'+
+            '<input data-bind="globalDiscount.value" aria-label="'+esc(t('edit.globalDiscount'))+'" data-type="num" type="number" step="0.01" value="'+(Number(W.globalDiscount.value)||0)+'"></div></div>'+
           fld('depositPct',t('edit.deposit'),{type:'number',step:'1'})+
           fld('paidAmount',t('edit.paidReceived'),{type:'number',step:'0.01'})+
         '</div>'+
@@ -2282,7 +2284,7 @@ function editorHTML(){
     '<div class="panel"><div class="panel-head"><h3>'+esc(t('ai.title'))+'</h3><div class="spacer"></div><span class="pill '+(AI.hasGemini()?'accepted':'draft')+'">'+esc(AI.hasGemini()?t('ai.modeGemini'):t('ai.modeLocal'))+'</span></div>'+
       '<div class="panel-body">'+
         '<div class="muted small" style="margin-bottom:8px">'+esc(t('ai.catalogHint'))+' <a href="#/products">'+esc(t('nav.products'))+'</a></div>'+
-        '<div class="field"><label>'+esc(t('ai.fromText'))+'</label><textarea id="ai-text" rows="3" placeholder="'+esc(t('ai.fromTextPh'))+'"></textarea></div>'+
+        '<div class="field"><label for="ai-text">'+esc(t('ai.fromText'))+'</label><textarea id="ai-text" rows="3" aria-label="'+esc(t('ai.fromText'))+'" placeholder="'+esc(t('ai.fromTextPh'))+'"></textarea></div>'+
         '<div class="row" style="margin-top:8px"><button class="btn btn-sm btn-accent" data-act="ai-parse">'+esc(t('ai.analyze'))+'</button>'+
         '<button class="btn btn-sm" data-act="ai-missing">'+esc(t('ai.missing'))+'</button>'+
         '<button class="btn btn-sm" data-act="ai-structure">'+esc(t('ai.structure'))+'</button></div>'+
@@ -2527,16 +2529,32 @@ function waNumber(raw){
   if(d.charAt(0)==='0') return '212'+d.slice(1);
   return d;
 }
+function shareText(q){
+  const full=summaryText(q);
+  if(full.length<=1200) return full;
+  /* mailto and wa.me both cut long URLs: past this size send the totals and point at the PDF */
+  const tot=Store.computeTotals(q);
+  const L=q.lang||'fr';
+  const lines=[];
+  lines.push(I18N.tl(L,q.type==='invoice'?'doc.invoice':'doc.quote')+' '+(q.number||''));
+  if((q.customer||{}).name) lines.push(I18N.tl(L,'common.customer')+' : '+q.customer.name);
+  lines.push(I18N.tl(L,'edit.totalTTC')+' : '+Store.fmtMoney(tot.ttc,q.currency,L));
+  if(tot.deposit>0) lines.push(I18N.tl(L,'doc.deposit')+' : '+Store.fmtMoney(tot.deposit,q.currency,L));
+  if(q.validUntil) lines.push(I18N.tl(L,'doc.validUntil')+' : '+Store.fmtDate(q.validUntil,L));
+  lines.push('',I18N.tl(L,'share.compactNote'));
+  if((q.company||{}).name) lines.push('',q.company.name);
+  return lines.join('\n');
+}
 function whatsapp(){
   const q=requireSaved(); if(!q) return;
-  const txt=summaryText(q);
+  const txt=shareText(q);
   const phone=waNumber((q.customer||{}).phone||'');
   const url='https://wa.me/'+(phone?phone:'')+'?text='+encodeURIComponent(txt);
   window.open(url,'_blank');
 }
 function email(){
   const q=requireSaved(); if(!q) return;
-  const txt=summaryText(q);
+  const txt=shareText(q);
   const subject=I18N.tl(q.lang||'fr','share.emailSubject',{n:q.number||''});
   const body=txt;
   const to=(q.customer||{}).email||'';
@@ -2783,7 +2801,7 @@ async function aiTranslate(){
   renderFromW(); Editor.markDirty();
   aiOut('<div class="pill accepted">'+esc(t('ai.translated'))+'</div>');
 }
-window.EditorActions={syncTermsToLang,save,preview,downloadPDF,printQ,whatsapp,email,share,duplicate,del,toInvoice,setStatus,draftDiscard,
+window.EditorActions={syncTermsToLang,save,preview,downloadPDF,printQ,whatsapp,email,share,shareText,duplicate,del,toInvoice,setStatus,draftDiscard,
   lineAdd,lineDel,lineMove,secAdd,secDel,chargeAdd,chargeDel,tplSet,pickCustomer,pickProduct,
   aiParse,aiImprove,aiMissing,aiStructure,aiTranslate,renderFromW,summaryText,requireSaved};
 })();
