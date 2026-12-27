@@ -74,6 +74,7 @@ const D = {
 'common.lineTotal':['Total HT','المجموع','Line total'],
 'common.ref':['Réf.','المرجع','Ref.'],
 'status.draft':['Brouillon','مسودة','Draft'],
+'action.close':['Fermer','إغلاق','Close'],
 'edit.lineN':['ligne {n}','السطر {n}','line {n}'],
 'edit.numberOnSave':['Le numéro sera attribué à l\'enregistrement','سيُمنح الرقم عند الحفظ','The number is assigned when you save'],
 'status.sent':['Envoyé','مُرسل','Sent'],
@@ -1525,18 +1526,40 @@ function toast(msg,type){
   root.appendChild(d);
   setTimeout(()=>{ d.style.opacity='0'; d.style.transform='translateY(6px)'; d.style.transition='all .3s'; setTimeout(()=>d.remove(),320); },2600);
 }
+let modalSeq=0;
 function modal(opts){
   const root=$('#modal-root');
   const back=document.createElement('div');
   back.className='modal-backdrop';
   const maxW=opts.wide?'960px':'640px';
-  back.innerHTML='<div class="modal" style="max-width:'+maxW+'"><div class="modal-head"><h3>'+esc(opts.title||'')+'</h3><div class="spacer"></div><button class="icon-btn" data-close>✕</button></div>'+
+  const titleId='modal-title-'+(++modalSeq);
+  const opener=document.activeElement;
+  back.innerHTML='<div class="modal" role="dialog" aria-modal="true" aria-labelledby="'+titleId+'" style="max-width:'+maxW+'"><div class="modal-head"><h3 id="'+titleId+'">'+esc(opts.title||'')+'</h3><div class="spacer"></div><button class="icon-btn" data-close aria-label="'+esc(t('action.close'))+'">✕</button></div>'+
     '<div class="modal-body">'+(opts.bodyHTML||'')+'</div>'+
     (opts.footHTML?'<div class="modal-foot">'+opts.footHTML+'</div>':'')+'</div>';
   root.appendChild(back);
-  const close=()=>{ back.remove(); if(opts.onClose) opts.onClose(); };
+  const box=back.querySelector('.modal');
+  const focusables=()=>Array.from(box.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter(e=>e.offsetParent!==null&&!e.disabled);
+  const close=()=>{
+    document.removeEventListener('keydown',onKey,true);
+    back.remove();
+    if(opener&&opener.focus) try{ opener.focus(); }catch(e){}
+    if(opts.onClose) opts.onClose();
+  };
+  function onKey(ev){
+    if(ev.key==='Escape'){ ev.preventDefault(); close(); return; }
+    if(ev.key!=='Tab') return;
+    const list=focusables(); if(!list.length) return;
+    const first=list[0], last=list[list.length-1];
+    if(ev.shiftKey&&document.activeElement===first){ ev.preventDefault(); last.focus(); }
+    else if(!ev.shiftKey&&document.activeElement===last){ ev.preventDefault(); first.focus(); }
+    else if(!box.contains(document.activeElement)){ ev.preventDefault(); first.focus(); }
+  }
   back.addEventListener('click',e=>{ if(e.target===back||e.target.hasAttribute('data-close')) close(); });
+  document.addEventListener('keydown',onKey,true);
   if(opts.onMount) opts.onMount(back,close);
+  const firstFocus=focusables()[0];
+  if(firstFocus) setTimeout(()=>{ try{ firstFocus.focus(); }catch(e){} },0);
   return close;
 }
 function confirmBox(msg,okLabel){
