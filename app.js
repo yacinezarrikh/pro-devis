@@ -74,6 +74,7 @@ const D = {
 'common.lineTotal':['Total HT','المجموع','Line total'],
 'common.ref':['Réf.','المرجع','Ref.'],
 'status.draft':['Brouillon','مسودة','Draft'],
+'edit.numberOnSave':['Le numéro sera attribué à l\'enregistrement','سيُمنح الرقم عند الحفظ','The number is assigned when you save'],
 'status.sent':['Envoyé','مُرسل','Sent'],
 'status.accepted':['Accepté','مقبول','Accepted'],
 'status.rejected':['Refusé','مرفوض','Rejected'],
@@ -262,6 +263,8 @@ const D = {
 'sample.item3':['Pose carrelage et finitions','تركيب الزليج و التشطيب','Tile laying and finishing'],
 'sample.terms':['Acompte 30% à la commande, solde à la livraison.','تسبيق 30% عند الطلب، و الباقي عند التسليم.','30% deposit on order, balance on delivery.'],
 'sample.delivery':['10 jours ouvrables','10 أيام عمل','10 working days'],
+'sample.company':['Atelier Exemple','ورشة نموذجية','Sample Workshop'],
+'sample.companyAddr':['12 rue des Artisans, Casablanca','12 زنقة الصناع، الدار البيضاء','12 rue des Artisans, Casablanca'],
 'sample.customer':['Société Al Amal','مؤسسة الأمل','Al Amal Company'],
 'sample.customerCo':['Al Amal SARL','الأمل ش.م.م','Al Amal LLC'],
 'sample.address':['Bd Mohammed V, Kénitra','شارع محمد الخامس، القنيطرة','Bd Mohammed V, Kenitra'],
@@ -411,7 +414,7 @@ function emptyState(){
     v:1,
     settings:{
       company:{name:'',logo:'',address:'',city:'',phone:'',email:'',website:'',ice:'',if:'',rc:'',patente:'',vatNumber:'',siren:'',bank:'',capital:''},
-      defaults:{lang:'fr',docLang:'fr',currency:'MAD',vat:20,template:'modern',validity:30,deposit:0,payment:'Paiement à 30 jours. Acompte de 30% à la commande, solde à la livraison.',delivery:'',notes:''},
+      defaults:{lang:'fr',docLang:'fr',currency:'MAD',vat:20,template:'modern',validity:30,deposit:0,payment:'',delivery:'',notes:''},
       numbering:{quote:'DEV-{YYYY}-{0000}',invoice:'FAC-{YYYY}-{0000}'},
       brand:{color:'#1d4ed8'},
       supabase:{url:'https://vnfvbsvcypfcscyckhjw.supabase.co',key:'sb_publishable_N_8j_qNWarqEJuKnqdm0rQ_VhlsfUbU',syncId:''},
@@ -1848,7 +1851,7 @@ function productModal(prod){
 function sampleQuote(tpl){
   const q=Store.newQuote();
   q.template=tpl;
-  q.number='DEV-2026-0042'; q.company=S().settings.company.name?S().settings.company:{name:'ZY Tech Solutions',address:'Hay al Azhar N°13, Casablanca',phone:'+212 6 60 66 37 09',email:'contact@zytech.ma',ice:'0023456789012',rc:'123456',if:'45678901'};
+  q.number='DEV-2026-0042'; q.company=S().settings.company.name?S().settings.company:{name:t('sample.company'),address:t('sample.companyAddr'),phone:'+212 6 60 66 37 09',email:'contact@exemple.ma',ice:'0023456789012',rc:'123456',if:'45678901'};
   const SL=I18N.getLang();
   q.lang=SL;
   q.customer={name:t('sample.customer'),company:t('sample.customerCo'),address:t('sample.address'),phone:'+212 6 12 34 56 78',email:'contact@alamal.ma',taxId:'',ice:'0012345678901'};
@@ -2186,6 +2189,7 @@ function linesHTML(){
 
 /* ---------- panels ---------- */
 function editorHTML(){
+  const savedQ=Store.getQuote(W.id);
   const tot=totals();
   const cur=W.currency;
   const charges=(W.charges||[]).map((c,i)=>'<div class="line-row" style="grid-template-columns:2fr .8fr .5fr 32px;padding:6px 10px" data-charge="'+i+'">'+
@@ -2197,7 +2201,7 @@ function editorHTML(){
   return decoratePanels(''+
   '<div class="row" style="margin-bottom:14px;gap:8px">'+
     '<button class="btn btn-sm" data-act="back">← '+esc(t('action.back'))+'</button>'+
-    '<div style="min-width:0"><div style="font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(W.number||t('edit.untitled'))+'</div>'+
+    '<div style="min-width:0"><div id="ed-head-num" style="font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(savedQ?(W.number||t('edit.untitled')):t('status.draft'))+'</div>'+'<div class="muted small" id="ed-head-hint" style="font-size:11px">'+esc(savedQ?'':'— '+t('edit.numberOnSave'))+'</div>'+
     '<div class="muted small" id="ed-dirty" style="display:'+(dirty?'inline':'none')+'">'+esc(t('edit.unsaved'))+'</div></div>'+
     '<div class="spacer"></div>'+
     UI.statusSelect(W)+
@@ -2297,6 +2301,7 @@ function decoratePanels(html){
   html=html.replace(/<div class="panel">/g,()=>'<div class="panel" data-panel="'+(PANEL_IDS[i++]||'x')+'">');
   html=html.replace(/<div class="panel-head">/g,'<div class="panel-head"><button class="panel-toggle" data-act="panel-toggle" aria-label="'+esc(t('edit.collapse'))+'" aria-expanded="true">▾</button>');
   const st=panelsState();
+  if(!('company' in st)&&!Store.getQuote(W.id)) st.company=true;
   html=html.replace(/<div class="panel" data-panel="([a-z]+)">/g,(m,id)=>'<div class="panel'+(st[id]?' collapsed':'')+(id==='totals'&&st.totalsOpen?' tot-open':'')+'" data-panel="'+id+'">');
   return html;
 }
@@ -2440,6 +2445,9 @@ function save(silent){
   Editor.clearDraft(q.id); Editor.setRestored(false);
   Editor.setDirty(false);
   const d=$('#ed-dirty'); if(d) d.style.display='none';
+  /* the number becomes visible the moment the quote is actually saved */
+  const hn=$('#ed-head-num'); if(hn) hn.textContent=q.number;
+  const hh=$('#ed-head-hint'); if(hh) hh.textContent='';
   if(!silent) toast(t('toast.quoteSaved'),'ok');
   return q;
 }
@@ -2510,10 +2518,19 @@ function summaryText(q){
   if((q.company||{}).name) lines.push('',q.company.name);
   return lines.join('\n');
 }
+function waNumber(raw){
+  let d=String(raw||'').replace(/[^\d+]/g,'');
+  if(!d) return '';
+  if(d.charAt(0)==='+') return d.slice(1);
+  if(d.indexOf('00')===0) return d.slice(2);
+  /* local Moroccan habit: 06 61 23 45 67 -> 212661234567 */
+  if(d.charAt(0)==='0') return '212'+d.slice(1);
+  return d;
+}
 function whatsapp(){
   const q=requireSaved(); if(!q) return;
   const txt=summaryText(q);
-  const phone=((q.customer||{}).phone||'').replace(/[^\d+]/g,'').replace(/^\+/,'');
+  const phone=waNumber((q.customer||{}).phone||'');
   const url='https://wa.me/'+(phone?phone:'')+'?text='+encodeURIComponent(txt);
   window.open(url,'_blank');
 }
@@ -2930,6 +2947,7 @@ document.addEventListener('change',e=>{
 function boot(){
   Store.load();
   I18N.setLang((S().ui&&S().ui.lang)||'fr');
+  /* default payment terms stay empty in settings so they resolve in the document's own language */
   bindShell();
   if(!location.hash) location.hash='#/dashboard';
   window.Views=window.Views||{};

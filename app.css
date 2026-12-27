@@ -436,6 +436,8 @@ html[dir="rtl"] .privacy-list{padding-inline-start:0;padding-inline-end:20px}
   .panel-toggle{min-width:44px;min-height:44px}
   .qcard{padding:13px 14px}
   .bottomnav a{padding:9px 2px}
+  /* toasts sit above the tab bar instead of covering its labels */
+  .toast-root{inset-block-end:calc(57px + env(safe-area-inset-bottom) + 10px);inset-inline:12px;max-width:none}
   .tab,.tabs button{min-height:44px}
   .tpl-card{min-height:44px}
   .panel-head>a.small{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin:0 -8px}
