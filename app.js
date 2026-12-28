@@ -295,6 +295,7 @@ const D = {
 'ai.noMissing':['Tout est complet.','كل شيء مكتمل.','Everything is complete.'],
 'ai.applyLines':['Ajouter ces lignes','إضافة هذه السطور','Add these lines'],
 'ai.pricesNote':['Les prix restent vides : vous les saisissez.','الأسعار تبقى فارغة: أنت تدخلها.','Prices stay empty: you fill them in.'],
+'ai.placeFound':['Ville lue dans la demande : {v}. Elle ira dans l\'adresse du client.','المدينة المقروءة في الطلب: {v}. ستضاف إلى عنوان الزبون.','Town read from the request: {v}. It will go into the client address.'],
 'ai.analysis':['Lignes détectées','السطور المكتشفة','Detected lines'],
 'ai.noLines':['Aucune ligne reconnue. Ajoutez une quantité et un mot-clé de métier.','لم يتم التعرف على أي سطر. أضف كمية و كلمة مهنية.','No line recognised. Add a quantity and a trade keyword.'],
 'ai.alreadyThere':['Ces lignes sont déjà dans le devis.','هاد السطور كاينين من قبل فـ العرض.','Those lines are already in the quote.'],
@@ -1293,8 +1294,38 @@ const G=[
  {k:['porte','باب'],fr:'Fourniture et pose de porte',ar:'توريد و تركيب باب',en:'Supply and fitting of door',unit:'u',trade:'btp'},
  {k:['fenetre','fenêtre','نافذة'],fr:'Fourniture et pose de fenêtre',ar:'توريد و تركيب نافذة',en:'Supply and fitting of window',unit:'u',trade:'btp'}
 ];
-const UNITS={'m2':'m2','m²':'m2','ml':'ml','m':'ml','u':'u','unite':'u','unité':'u','piece':'u','pièce':'u','h':'hour','heure':'hour','j':'day','jour':'day','journee':'day','kg':'kg','lot':'lot','forfait':'forfait','mois':'month','متر مربع':'m2','متر طولي':'ml','متر':'ml','وحدة':'u','ساعة':'hour','يوم':'day','كيلو':'kg'};
-const UNIT_RE=/(\d+(?:[.,]\d+)?)\s*(m2|m²|ml|m|متر مربع|متر طولي|متر|وحدة|ساعة|يوم|كيلو|u|unité|unite|pièce|piece|pcs|h|heure|heures|j|jour|jours|kg|lot|forfait|mois)(?=[\s.,;:!?)\-–—]|$)/i;
+/* one table decides the unit. A length word can never become m2 or forfait, and the
+   spelled-out and plural forms are here so "24 mètres" reads like "24 m" does. */
+const UNITS={'m2':'m2','m²':'m2','metre carre':'m2','metres carres':'m2','mètre carré':'m2','mètres carrés':'m2',
+ 'ml':'ml','m':'ml','metre':'ml','metres':'ml','mètre':'ml','mètres':'ml','metre lineaire':'ml','metres lineaires':'ml','mètre linéaire':'ml','mètres linéaires':'ml',
+ 'u':'u','unite':'u','unité':'u','unites':'u','unités':'u','piece':'u','pièce':'u','pieces':'u','pièces':'u','pcs':'u',
+ 'h':'hour','heure':'hour','heures':'hour','hrs':'hour','j':'day','jour':'day','jours':'day','journee':'day','journée':'day','journees':'day','journées':'day',
+ 'kg':'kg','kgs':'kg','kilo':'kg','kilos':'kg','lot':'lot','lots':'lot','forfait':'forfait','forfaits':'forfait','mois':'month',
+ 'متر مربع':'m2','متر طولي':'ml','متر':'ml','وحدة':'u','وحدات':'u','قطعة':'u','قطع':'u','ساعة':'hour','ساعات':'hour','يوم':'day','أيام':'day','كيلو':'kg','كغ':'kg','مبلغ جزافي':'forfait','جزافي':'forfait','شهر':'month'};
+/* longest token first: "mètres carrés" must win over "mètres", and "ml" over "m" */
+const UNIT_TOKENS=['mètres carrés','metres carres','mètre carré','metre carre','mètres linéaires','metres lineaires','mètre linéaire','metre lineaire',
+ 'mètres','metres','mètre','metre','pièces','pieces','pièce','piece','unités','unites','unité','unite','journées','journees','journée','journee',
+ 'heures','heure','jours','jour','forfaits','forfait','kilos','kilo','lots','lot','pcs','hrs','kgs','kg','mois','m2','m²','ml','m','u','h','j',
+ 'مبلغ جزافي','متر مربع','متر طولي','متر','وحدات','وحدة','قطع','قطعة','ساعات','ساعة','أيام','يوم','كغ','كيلو','جزافي','شهر'];
+const UNIT_ALT=UNIT_TOKENS.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
+const UNIT_RE=new RegExp('(\\d+(?:[.,]\\d+)?)\\s*('+UNIT_ALT+')(?![a-zà-ÿ0-9])','i');
+/* a unit word with no number in front of it still belongs to the unit, not the designation */
+const UNIT_ONLY=new RegExp('(^|[\\s(])('+UNIT_ALT+')(?![a-zà-ÿ0-9])','i');
+/* "trois pièces" is a quantity too */
+const WORD_NUM={'un':1,'une':1,'deux':2,'trois':3,'quatre':4,'cinq':5,'six':6,'sept':7,'huit':8,'neuf':9,'dix':10,'onze':11,'douze':12,
+ 'one':1,'two':2,'three':3,'four':4,'five':5,'seven':7,'eight':8,'nine':9,'ten':10,'eleven':11,'twelve':12,
+ 'واحد':1,'اثنان':2,'اثنين':2,'ثلاث':3,'ثلاثة':3,'أربع':4,'أربعة':4,'خمس':5,'خمسة':5,'ست':6,'ستة':6,'سبع':7,'سبعة':7,'ثماني':8,'ثمانية':8,'تسع':9,'تسعة':9,'عشر':10,'عشرة':10};
+const WORD_NUM_RE=new RegExp('(^|[\\s(])('+Object.keys(WORD_NUM).join('|')+')(?=\\s*(?:'+UNIT_ALT+')(?![a-zà-ÿ0-9]))','i');
+/* a place named after "à" is the client's town, not part of the designation */
+const PLACE_RE=/(?:^|[\s,])(?:à|a|au|aux)\s+([A-ZÀ-Ý][^\s,;.]{2,})/;
+function tidyDesc(s){
+  let d=String(s||'').replace(/\s+/g,' ').trim();
+  const LEAD=/^(?:[\s\-–—:;.,]+|(?:pour|de|du|des|en|avec|et|sur|dans)\s+)/i;
+  const TAIL=/(?:[\s\-–—:;.,]+|(?:pour|de|du|des|en|avec|et|sur|dans|à|a))$/i;
+  let prev;
+  do{ prev=d; d=d.replace(LEAD,'').replace(TAIL,'').trim(); }while(d!==prev&&d);
+  return d;
+}
 const QTY_RE=/(\d+(?:[.,]\d+)?)/;
 const SPLIT_RE=/[\n\r;•·]+|\s*\/\s*|\s+(?:et|and)\s+|,|\s+و\s+/i;
 const AR_DIGITS=/[\u0660-\u0669\u06F0-\u06F9]/g;
@@ -1302,18 +1333,27 @@ const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 function matchTerm(text){
   const n=norm(text);
   let best=null,bestLen=0;
+  const wordish=kn=>new RegExp('(^|[^a-z0-9])'+kn+'([^a-z0-9]|$)');
   G.forEach(g=>{
-    g.k.forEach(k=>{ const kn=norm(k); if(n.includes(kn)&&kn.length>bestLen){ best=g; bestLen=kn.length; } });
+    g.k.forEach(k=>{
+      const kn=norm(k);
+      /* a two-letter key ("mo") must be its own word, or "monsieur" reads as labour */
+      const hit=(kn.length<=2&&/^[a-z]+$/.test(kn))?wordish(kn).test(n):n.includes(kn);
+      if(hit&&kn.length>bestLen){ best=g; bestLen=kn.length; }
+    });
   });
   return best;
 }
 function parseText(text,lang){
   const L=lang||I18N.getLang()||'fr';
   const out=[], seen={};
-  const latin=String(text||'').replace(AR_DIGITS,d=>String(d.charCodeAt(0)&0xF));
+  const latin=String(text||'').replace(AR_DIGITS,d=>String(d.charCodeAt(0)&0xF)).replace(WORD_NUM_RE,(m,pre,w)=>pre+WORD_NUM[norm(w)]);
   const NUM_RE=/(^|[\s(])\d+(?:[.,]\d+)?(?=$|[\s)])/;
   const UNIT_WORD=/\b(m2|m²|ml|kg|jour|jours|heure|heures|lot|forfait|mois|unité|unite|pièce|piece)\b|(ساعة|يوم|كيلو|متر|وحدة|قطعة)/i;
   latin.split(SPLIT_RE).map(s=>s.trim()).filter(Boolean).forEach(chunk=>{
+    let place='';
+    const pm=chunk.match(PLACE_RE);
+    if(pm){ place=pm[1]; chunk=(chunk.slice(0,pm.index)+' '+chunk.slice(pm.index+pm[0].length)).trim(); }
     const g=matchTerm(chunk);
     /* refuse what cannot be priced instead of inventing a line out of noise */
     if(!g && !findCatalog(chunk) && !(NUM_RE.test(chunk)||UNIT_WORD.test(chunk))) return;
@@ -1327,9 +1367,12 @@ function parseText(text,lang){
     }else{
       const qm=chunk.match(QTY_RE);
       if(qm){ qty=parseFloat(qm[1].replace(',','.'))||1; rest=chunk.slice(0,qm.index)+' '+chunk.slice(qm.index+qm[1].length); }
+      /* a unit word with no number: take it out of the designation and use it */
+      const uo=rest.match(UNIT_ONLY);
+      if(uo){ unit=UNITS[norm(uo[2])]||unit; unitTyped=true; rest=rest.slice(0,uo.index)+' '+rest.slice(uo.index+uo[0].length); }
     }
     /* the designation is the user's own words for this item; the glossary name is only a fallback */
-    let desc=rest.replace(/\s+/g,' ').replace(/^[\s\-–—:;.,]+/,'').replace(/[\s\-–—:;.,]+$/,'').trim();
+    let desc=tidyDesc(rest);
     if(!desc){
       if(!g) return;
       desc=(L==='ar'?g.ar:L==='en'?g.en:g.fr);
@@ -1339,7 +1382,7 @@ function parseText(text,lang){
     const key=norm(desc)+'|'+qty+'|'+unit;
     if(seen[key]) return;
     seen[key]=1;
-    out.push({ref:'',description:desc,qty:qty,unit:unit,unitTyped:unitTyped,price:null,needsPrice:true,discount:0,vat:Number(Store.settings.defaults.vat)||20});
+    out.push({ref:'',description:desc,qty:qty,unit:unit,unitTyped:unitTyped,place:place||'',price:null,needsPrice:true,discount:0,vat:Number(Store.settings.defaults.vat)||20});
   });
   return out;
 }
@@ -2757,6 +2800,7 @@ async function aiParse(){
   try{ items=await AI.aiParse(txt,Editor.q().lang||'fr'); }catch(e){ items=AI.parseText(txt); }
   if(!items.length){ aiOut('<div class="muted small">'+esc(t('ai.nothing'))+'</div>'); toast(t('ai.nothing')); return; }
   const prods=S().products||[];
+  const places=[...new Set(items.map(it=>it.place).filter(Boolean))];
   items=items.map(it=>{
     const p=AI.findCatalog(it.description);
     const price=p?Number(p.price):NaN;
@@ -2772,6 +2816,7 @@ async function aiParse(){
   });
   aiOut('<div class="section-title">'+esc(t('ai.analysis'))+'</div>'+items.map(it=>'<div class="row" style="justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line-2);gap:10px"><div class="small" style="min-width:0"><strong>'+esc(it.description)+'</strong> <span class="muted">×'+esc(it.qty)+' '+esc(it.unit)+'</span>'+(it.catalog?'<div class="muted small">'+esc(it.catalog)+'</div>':'')+'</div><div class="small" style="flex:none;text-align:end">'+(it.needsPrice?'<span class="pill rejected">'+esc(t('ai.needPrice'))+'</span>':'<strong>'+esc(m(it.price,Editor.q().currency))+'</strong>')+'</div></div>').join('')+
     '<div class="muted small" style="margin:6px 0">'+esc(t(items.some(x=>x.catalog)?'ai.pricesNoteCatalog':'ai.pricesNote'))+'</div>'+
+    (places.length?'<div class="muted small" style="margin:0 0 6px">'+esc(t('ai.placeFound',{v:places.join(', ')}))+'</div>':'')+
     '<button class="btn btn-sm btn-primary" id="ai-apply">'+esc(t('ai.applyLines'))+'</button>');
   const btn=$('#ai-apply');
   if(btn) btn.addEventListener('click',()=>{
@@ -2790,6 +2835,12 @@ async function aiParse(){
       added++;
       sec.items.push(Object.assign({},it,{id:Store.uid()}));
     });
+    /* the town named in the request belongs to the client, not to a line */
+    if(places.length&&!String(q.customer.address||'').trim()){
+      q.customer.address=places[0];
+      const f=document.getElementById('f_customer_address');
+      if(f) f.value=places[0];
+    }
     Editor.rerenderLines(); Editor.markDirty(); aiOut('');
     if(!added) toast(t('ai.alreadyThere'));
   });
