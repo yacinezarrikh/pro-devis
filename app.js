@@ -483,6 +483,8 @@ function stateEmpty(st){
   return !(((s.quotes||[]).length)||((s.customers||[]).length)||((s.products||[]).length));
 }
 const PENDING_KEY='prodevis.syncPending';
+/* a failed read is not an empty remote: keep the two apart so a wrong URL or key is never reported as connected */
+let pullFailed=false;
 let syncRetryTimer=null;
 function syncPending(){ try{ return localStorage.getItem(PENDING_KEY)==='1'; }catch(e){ return false; } }
 function setPending(v){
@@ -520,17 +522,19 @@ async function pushRemote(){
 async function pullRemote(){
   if(!remoteReady()) return null;
   const sb=S.settings.supabase, u=sb.url.replace(/\/$/,'');
+  pullFailed=false;
   try{
     const r=await fetch(u+'/rest/v1/app_state?id=eq.'+encodeURIComponent(sb.syncId)+'&select=state,updated_at',{headers:sbHeaders()});
-    if(!r.ok) return null;
+    if(!r.ok){ pullFailed=true; return null; }
     const j=await r.json();
     if(Array.isArray(j)&&j[0]&&j[0].state){ remote=true; return j[0]; }
     remote=true; return null;
-  }catch(e){ remote=false; return null; }
+  }catch(e){ remote=false; pullFailed=true; return null; }
 }
 async function syncWithCloud(){
   if(!remoteReady()) return {action:'none',reason:'not connected'};
   const row=await pullRemote();
+  if(pullFailed) return {action:'error',reason:'pull failed'};
   const rs=row&&row.state?row.state:null;
   if(rs){
     const remoteHas=!stateEmpty(rs), localHas=!stateEmpty(S);
@@ -2063,7 +2067,7 @@ async function sbConnect(){
   Store.saveNow();
   if(!st.supabase.url||!st.supabase.key){ toast(t('set.connectMissing'),'err'); return; }
   const res=await Store.syncWithCloud();
-  const ok=res.action!=='error';
+  const ok=res.action!=='error'&&res.reason!=='not connected';
   toast(ok?(res.action==='pulled'?t('set.syncPulled'):t('set.supabaseConnected')):t('set.connectFailed'),ok?'ok':'err');
   UI.render();
 }
