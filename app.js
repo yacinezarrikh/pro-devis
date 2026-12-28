@@ -20,6 +20,9 @@ const D = {
 'action.cancel':['Annuler','إلغاء','Cancel'],
 'action.delete':['Supprimer','حذف','Delete'],
 'action.edit':['Modifier','تعديل','Edit'],
+'set.connectFailed':['Connexion impossible — vérifiez l\'URL du projet et la clé anon.','تعذر الاتصال — تحقق من رابط المشروع و مفتاح anon.','Could not connect — check the project URL and the anon key.'],
+'set.connectMissing':['Renseignez l\'URL et la clé pour synchroniser.','أدخل الرابط و المفتاح للمزامنة.','Enter the URL and the key to sync.'],
+'ai.geminiFailed':['L\'assistant Gemini n\'a pas répondu — réponse du moteur local.','مساعد Gemini لم يجب — تم استعمال المحرك المحلي.','Gemini did not answer — the local engine answered instead.'],
 'action.close':['Fermer','إغلاق','Close'],
 'action.duplicate':['Dupliquer','نسخ','Duplicate'],
 'action.archive':['Archiver','أرشفة','Archive'],
@@ -1392,6 +1395,14 @@ function structure(trade){
 }
 const DEFAULT_MODEL='gemini-3.1-flash-lite';
 /* optional Gemini */
+let aiNoticeAt=0;
+function aiFallbackNotice(){
+  const now=Date.now();
+  if(now-aiNoticeAt<20000) return;   /* one message per burst, not one per line */
+  aiNoticeAt=now;
+  /* this module has no access to the UI helpers by name: go through the globals */
+  try{ if(window.UI&&window.UI.toast&&window.I18N) window.UI.toast(window.I18N.t('ai.geminiFailed'),'err'); }catch(e){}
+}
 async function gemini(prompt){
   const s=Store.settings.gemini;
   if(!s.key) return null;
@@ -1431,7 +1442,7 @@ async function aiParse(text,lang){
           });
         }
       }
-    }catch(e){ console.warn('gemini fallback',e); }
+    }catch(e){ console.warn('gemini fallback',e); aiFallbackNotice(); }
   }
   return parseText(text,lang);
 }
@@ -1440,7 +1451,7 @@ async function aiImprove(text,lang){
     try{
       const out=await gemini('Rewrite this quote line as professional commercial wording, same language ('+lang+'), no prices, max 180 chars. Reply with the text only.\n\n'+text);
       if(out) return out.trim();
-    }catch(e){}
+    }catch(e){ aiFallbackNotice(); }
   }
   return improve(text,lang);
 }
@@ -1449,7 +1460,7 @@ async function aiTranslate(text,target){
     try{
       const out=await gemini('Translate this quote line into '+(target==='ar'?'Arabic':target==='en'?'English':'French')+'. Keep technical terms. Reply with the translation only.\n\n'+text);
       if(out) return out.trim();
-    }catch(e){}
+    }catch(e){ aiFallbackNotice(); }
   }
   return translate(text,target);
 }
@@ -2050,10 +2061,10 @@ async function sbConnect(){
   st.supabase.syncId=((y&&y.value)||'').trim();
   if(st.supabase.url&&st.supabase.key&&!st.supabase.syncId){ st.supabase.syncId=Store.newSyncId(); }
   Store.saveNow();
-  if(!st.supabase.url||!st.supabase.key){ toast(t('set.storage'),''); return; }
+  if(!st.supabase.url||!st.supabase.key){ toast(t('set.connectMissing'),'err'); return; }
   const res=await Store.syncWithCloud();
   const ok=res.action!=='error';
-  toast(ok?(res.action==='pulled'?t('set.syncPulled'):t('set.supabaseConnected')):t('set.storage'),ok?'ok':'err');
+  toast(ok?(res.action==='pulled'?t('set.syncPulled'):t('set.supabaseConnected')):t('set.connectFailed'),ok?'ok':'err');
   UI.render();
 }
 async function sbNewSyncId(){
