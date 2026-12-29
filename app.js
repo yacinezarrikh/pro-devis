@@ -237,6 +237,17 @@ const D = {
 'set.resetAll':['Effacer toutes les données','حذف جميع البيانات','Erase all data'],
 'set.resetConfirm':['Effacer tous les devis, clients et articles de cet appareil ?','حذف جميع العروض و الزبناء و المواد من هذا الجهاز؟','Erase every quote, customer and item on this device?'],
 'set.saved':['Paramètres enregistrés','تم حفظ الإعدادات','Settings saved'],
+'firstrun.title':['Votre entreprise','شركتك','Your company'],
+'firstrun.intro':['Ces informations s\'impriment sur chaque devis. Vous pouvez les changer à tout moment dans Réglages.','هاد المعلومات كتطبع على كل عرض. تقدر تبدلها من الإعدادات.','These details print on every quote. You can change them any time in Settings.'],
+'firstrun.name':['Nom de l\'entreprise','اسم الشركة','Company name'],
+'firstrun.ice':['ICE ou SIREN','ICE أو SIREN','ICE or SIREN'],
+'firstrun.phone':['Téléphone','الهاتف','Phone'],
+'firstrun.city':['Ville','المدينة','Town'],
+'firstrun.save':['Enregistrer','حفظ','Save'],
+'firstrun.later':['Plus tard','من بعد','Later'],
+'firstrun.needName':['Le nom de l\'entreprise est obligatoire.','اسم الشركة إلزامي.','The company name is required.'],
+'firstrun.bar':['Votre entreprise n\'est pas encore renseignée : le devis sortira avec « Votre entreprise » et un tiret.','شركتك ما زال ما معمّرة: العرض غادي يخرج ب« مقاولتك » و شرطة.','Your company is not filled in yet: the quote will print with "Your company" and a dash.'],
+'firstrun.fill':['Renseigner','عمّر','Fill in'],
 'set.storage':['Stockage local','التخزين المحلي','Local storage'],
 'set.storageText':['Vos données sont enregistrées sur cet appareil. Exportez une sauvegarde régulièrement.','بياناتك محفوظة على هذا الجهاز. صدّر نسخة احتياطية بانتظام.','Your data is stored on this device. Export a backup regularly.'],
 'set.supabase':['Base de données hébergée (Supabase)','قاعدة بيانات مستضافة (Supabase)','Hosted database (Supabase)'],
@@ -1301,12 +1312,12 @@ const UNITS={'m2':'m2','m²':'m2','metre carre':'m2','metres carres':'m2','mètr
  'u':'u','unite':'u','unité':'u','unites':'u','unités':'u','piece':'u','pièce':'u','pieces':'u','pièces':'u','pcs':'u',
  'h':'hour','heure':'hour','heures':'hour','hrs':'hour','j':'day','jour':'day','jours':'day','journee':'day','journée':'day','journees':'day','journées':'day',
  'kg':'kg','kgs':'kg','kilo':'kg','kilos':'kg','lot':'lot','lots':'lot','forfait':'forfait','forfaits':'forfait','mois':'month',
- 'متر مربع':'m2','متر طولي':'ml','متر':'ml','وحدة':'u','وحدات':'u','قطعة':'u','قطع':'u','ساعة':'hour','ساعات':'hour','يوم':'day','أيام':'day','كيلو':'kg','كغ':'kg','مبلغ جزافي':'forfait','جزافي':'forfait','شهر':'month'};
+ 'متر مربع':'m2','متر طولي':'ml','متر':'ml','وحدة':'u','وحدات':'u','قطعة':'u','قطع':'u','غرفة':'u','غرف':'u','ساعة':'hour','ساعات':'hour','يوم':'day','أيام':'day','كيلو':'kg','كغ':'kg','مبلغ جزافي':'forfait','جزافي':'forfait','شهر':'month'};
 /* longest token first: "mètres carrés" must win over "mètres", and "ml" over "m" */
 const UNIT_TOKENS=['mètres carrés','metres carres','mètre carré','metre carre','mètres linéaires','metres lineaires','mètre linéaire','metre lineaire',
  'mètres','metres','mètre','metre','pièces','pieces','pièce','piece','unités','unites','unité','unite','journées','journees','journée','journee',
  'heures','heure','jours','jour','forfaits','forfait','kilos','kilo','lots','lot','pcs','hrs','kgs','kg','mois','m2','m²','ml','m','u','h','j',
- 'مبلغ جزافي','متر مربع','متر طولي','متر','وحدات','وحدة','قطع','قطعة','ساعات','ساعة','أيام','يوم','كغ','كيلو','جزافي','شهر'];
+ 'مبلغ جزافي','متر مربع','متر طولي','متر','وحدات','وحدة','قطع','قطعة','غرفة','غرف','ساعات','ساعة','أيام','يوم','كغ','كيلو','جزافي','شهر'];
 const UNIT_ALT=UNIT_TOKENS.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
 const UNIT_RE=new RegExp('(\\d+(?:[.,]\\d+)?)\\s*('+UNIT_ALT+')(?![a-zà-ÿ0-9])','i');
 /* a unit word with no number in front of it still belongs to the unit, not the designation */
@@ -1318,6 +1329,9 @@ const WORD_NUM={'un':1,'une':1,'deux':2,'trois':3,'quatre':4,'cinq':5,'six':6,'s
 const WORD_NUM_RE=new RegExp('(^|[\\s(])('+Object.keys(WORD_NUM).join('|')+')(?=\\s*(?:'+UNIT_ALT+')(?![a-zà-ÿ0-9]))','i');
 /* a place named after "à" is the client's town, not part of the designation */
 const PLACE_RE=/(?:^|[\s,])(?:à|a|au|aux)\s+([A-ZÀ-Ý][^\s,;.]{2,})/;
+/* Arabic names its town after "في", but "في السقف" is a place in the work, not the client's town */
+const AR_STOP=['السقف','سقف','الجدران','جدران','الجدار','جدار','المنزل','منزل','البيت','بيت','الخارج','الداخل','المطبخ','الحمام','العمل','الأشغال','المشروع','المبلغ','السعر','الأسعار','المجموع','الوقت','التاريخ','المكان','الطابق','الغرفة','الغرف','الشقة','المحل','الورشة','الورش','الموقع'];
+const AR_PLACE_RE=/(?:^|[\s,])في\s+((?:[\u0600-\u06FF]+)(?:\s+[\u0600-\u06FF]+){0,2})/;
 function tidyDesc(s){
   let d=String(s||'').replace(/\s+/g,' ').trim();
   const LEAD=/^(?:[\s\-–—:;.,]+|(?:pour|de|du|des|en|avec|et|sur|dans)\s+)/i;
@@ -1354,6 +1368,14 @@ function parseText(text,lang){
     let place='';
     const pm=chunk.match(PLACE_RE);
     if(pm){ place=pm[1]; chunk=(chunk.slice(0,pm.index)+' '+chunk.slice(pm.index+pm[0].length)).trim(); }
+    if(!place){
+      const am=chunk.match(AR_PLACE_RE);
+      if(am&&AR_STOP.indexOf(am[1].trim())<0){
+        const restOfLine=(chunk.slice(0,am.index)+' '+chunk.slice(am.index+am[0].length)).replace(/\s+/g,' ').trim();
+        /* only lift it when a real designation is left behind */
+        if(restOfLine.replace(/[\s\-–—:;.,]/g,'').length>=2){ place=am[1].trim(); chunk=restOfLine; }
+      }
+    }
     const g=matchTerm(chunk);
     /* refuse what cannot be priced instead of inventing a line out of noise */
     if(!g && !findCatalog(chunk) && !(NUM_RE.test(chunk)||UNIT_WORD.test(chunk))) return;
@@ -1628,6 +1650,52 @@ function confirmBox(msg,okLabel){
       onClose:()=>res(false)});
   });
 }
+/* first run: the identity that prints on every quote, asked before the first quote exists */
+function firstRunIdentity(force){
+  const co=S().settings.company||{};
+  if(!force&&String(co.name||'').trim()) return;
+  const f=(id,label,val,opts)=>{
+    opts=opts||{};
+    return '<div class="field"'+(opts.full?' style="grid-column:1/-1"':'')+'><label for="'+id+'">'+esc(label)+(opts.req?' *':'')+'</label><input id="'+id+'" type="text"'+(opts.ltr?' dir="ltr" style="text-align:end"':'')+' value="'+esc(val||'')+'"></div>';
+  };
+  const markAsked=()=>{ try{ localStorage.setItem('prodevis.identityAsked','1'); }catch(e){} };
+  modal({title:t('firstrun.title'),
+    bodyHTML:'<p class="muted small" style="margin:0 0 10px">'+esc(t('firstrun.intro'))+'</p><div class="grid g2">'+
+      f('fr_name',t('firstrun.name'),co.name,{req:true,full:true})+
+      f('fr_ice',t('firstrun.ice'),co.ice||co.siren||'')+
+      f('fr_phone',t('firstrun.phone'),co.phone,{ltr:true})+
+      f('fr_city',t('firstrun.city'),co.city||'',{full:true})+
+      '</div>',
+    footHTML:'<button class="btn" data-x="later">'+esc(t('firstrun.later'))+'</button><button class="btn btn-primary" data-x="save">'+esc(t('firstrun.save'))+'</button>',
+    onMount:(root,c)=>{
+      root.addEventListener('click',e=>{
+        const b=e.target.closest('[data-x]'); if(!b) return;
+        if(b.dataset.x==='later'){ markAsked(); c(); return; }
+        const g=id=>{ const el=root.querySelector('#'+id); return el?el.value.trim():''; };
+        const name=g('fr_name');
+        if(!name){ toast(t('firstrun.needName'),'err'); const el=root.querySelector('#fr_name'); if(el) el.focus(); return; }
+        const st=S();
+        const next=Object.assign({},st.settings.company,{name:name});
+        const ice=g('fr_ice'); if(ice) next.ice=ice;
+        const ph=g('fr_phone'); if(ph) next.phone=ph;
+        const ci=g('fr_city'); if(ci) next.city=ci;
+        st.settings.company=next;
+        /* a quote already open carries its own copy of the identity: fill that too, or the page keeps the placeholder */
+        try{
+          const w=window.Editor&&Editor.q&&Editor.q();
+          if(w&&w.company&&!String(w.company.name||'').trim()){
+            w.company.name=name;
+            if(ice) w.company.ice=ice;
+            if(ph) w.company.phone=ph;
+            if(ci) w.company.city=ci;
+            if(Editor.markDirty) Editor.markDirty();
+          }
+        }catch(e){}
+        Store.saveNow(); markAsked(); c(); UI.render(); toast(t('set.saved'),'ok');
+      });
+    },
+    onClose:markAsked});
+}
 function pill(st){
   const map={draft:'draft',sent:'sent',accepted:'accepted',rejected:'rejected',expired:'expired',archived:'archived'};
   return '<span class="pill '+(map[st]||'draft')+'">'+esc(t('status.'+st))+'</span>';
@@ -1824,7 +1892,7 @@ function refreshList(){
 
 window.Views=window.Views||{};
 Views.dashboard=viewDashboard; Views.quotes=viewQuotes;
-window.UI={toast,modal,confirmBox,pill,statusSelect,route,render,setLang,go,viewQuotes,refreshList,setTitle,applyDir,esc,m,$,$$,lang,S,
+window.UI={toast,modal,confirmBox,firstRunIdentity,pill,statusSelect,route,render,setLang,go,viewQuotes,refreshList,setTitle,applyDir,esc,m,$,$$,lang,S,
   get current(){return current;}, get qf(){return qf;}};
 })();
 /* ui2 — customers, products, templates, settings */
@@ -2290,6 +2358,7 @@ function editorHTML(){
     UI.statusSelect(W)+
     '<button class="btn btn-primary" data-act="save">'+esc(t('action.save'))+'</button>'+
   '</div>'+
+  (!String((W.company||{}).name||'').trim()?'<div class="card" style="margin-bottom:12px;padding:10px 12px;border-inline-start:3px solid var(--warn)"><div class="row" style="gap:10px;align-items:center"><div style="flex:1;min-width:0">'+esc(t('firstrun.bar'))+'</div><button class="btn btn-sm" data-act="first-run-identity">'+esc(t('firstrun.fill'))+'</button></div></div>':'')+
   (restored?'<div class="card" style="margin-bottom:12px;padding:10px 12px;border-inline-start:3px solid var(--accent)"><div class="row" style="gap:10px;align-items:center"><div style="flex:1;min-width:0">'+esc(t('edit.draftRestored'))+'</div><button class="btn btn-sm" data-act="draft-discard">'+esc(t('action.discard'))+'</button></div></div>':'')+
   '<div class="editor">'+
   '<div class="editor-main">'+
@@ -2984,6 +3053,7 @@ document.addEventListener('click',e=>{
     },
     'duplicate':()=>ed.duplicate(),
     'delete':()=>ed.del(),
+    'first-run-identity':()=>UI.firstRunIdentity(true),
     'draft-discard':()=>ed.draftDiscard(),
     'tot-toggle':()=>{
       const panel=el.closest('.panel'); if(!panel) return;
@@ -3060,6 +3130,11 @@ function boot(){
   window.Views=window.Views||{};
   Views.editor=function(param){ return Editor.render(param); };
   UI.route();
+  /* first run: ask for the identity that prints on every quote, once, before the first quote */
+  try{
+    const asked=localStorage.getItem('prodevis.identityAsked')==='1';
+    if(!asked&&!(S().settings.company&&String(S().settings.company.name||'').trim())) setTimeout(()=>UI.firstRunIdentity&&UI.firstRunIdentity(),400);
+  }catch(e){}
   // when the network comes back, push whatever was written offline
   window.addEventListener('online',()=>{ if(Store.remoteReady&&Store.remoteReady()) Store.pushRemote(); });
   Store.renderSyncBar();
