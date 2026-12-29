@@ -236,6 +236,10 @@ const D = {
 'set.importJson':['Restaurer une sauvegarde','استعادة نسخة','Restore a backup'],
 'set.resetAll':['Effacer toutes les données','حذف جميع البيانات','Erase all data'],
 'set.resetConfirm':['Effacer tous les devis, clients et articles de cet appareil ?','حذف جميع العروض و الزبناء و المواد من هذا الجهاز؟','Erase every quote, customer and item on this device?'],
+'set.restoreAsk':['Remplacer vos {cq} devis, {cc} clients et {cp} articles par le contenu de ce fichier ({q} devis, {c} clients, {p} articles) ? Vos données actuelles seront gardées de côté.','تعويض {cq} عرض، {cc} زبون و {cp} مادة بالمحتوى ديال هاد الملف ({q} عرض، {c} زبون، {p} مادة)؟ البيانات الحالية غادي تتحفظ باش تقدر ترجع ليها.','Replace your {cq} quotes, {cc} customers and {cp} items with what this file holds ({q} quotes, {c} customers, {p} items)? Your current data is kept aside.'],
+'set.restoreDo':['Remplacer','عوّض','Replace'],
+'set.restorePrevious':['Rétablir mes données d’avant','رجّع البيانات السابقة','Bring back the previous data'],
+'set.restorePreviousAsk':['Remettre les données telles qu’elles étaient avant la dernière restauration ?','ترجع البيانات كيف كانت قبل آخر استرجاع؟','Put the data back as it was before the last restore?'],
 'set.saved':['Paramètres enregistrés','تم حفظ الإعدادات','Settings saved'],
 'firstrun.title':['Votre entreprise','شركتك','Your company'],
 'firstrun.intro':['Ces informations s\'impriment sur chaque devis. Vous pouvez les changer à tout moment dans Réglages.','هاد المعلومات كتطبع على كل عرض. تقدر تبدلها من الإعدادات.','These details print on every quote. You can change them any time in Settings.'],
@@ -667,7 +671,9 @@ function defaultTerms(kind,lang,custom){
   if(custom&&custom.trim()&&known.indexOf(custom.trim())<0) return custom;
   return I18N.tl(lang||'fr','terms.'+kind+'.default');
 }
-function defaultItem(){ return {id:uid(),ref:'',description:'',qty:1,unit:'u',price:0,discount:0,vat:Number(S.settings.defaults.vat)||20}; }
+/* 0 is a real choice (a business that is not registered for VAT), so it must not fall back to 20 */
+function defaultVat(){ const v=S.settings.defaults.vat; if(v===''||v==null) return 20; const n=Number(v); return isFinite(n)?n:20; }
+function defaultItem(){ return {id:uid(),ref:'',description:'',qty:1,unit:'u',price:0,discount:0,vat:defaultVat()}; }
 
 function logActivity(kind,text,meta){
   S.activity.unshift({id:uid(),kind,text,meta:meta||null,at:new Date().toISOString()});
@@ -690,6 +696,7 @@ function duplicateQuote(q){
   const c=JSON.parse(JSON.stringify(q));
   c.id=uid(); c.number=nextNumber(c.type==='invoice'?'invoice':'quote'); c.status='draft';
   c.issueDate=todayISO(); c.validUntil=addDays(todayISO(),Number(S.settings.defaults.validity)||30);
+  c.paidAmount=0;   /* the copy has not been paid: money received belongs to the original */
   c.createdAt=new Date().toISOString(); c.updatedAt=c.createdAt; c.history=[];
   c.sections=c.sections.map(s=>({id:uid(),name:s.name,items:s.items.map(i=>({id:uid(),ref:i.ref,description:i.description,qty:i.qty,unit:i.unit,price:i.price,discount:i.discount,vat:i.vat}))}));
   bumpCounter(c.type==='invoice'?'invoice':'quote');
@@ -767,6 +774,10 @@ function stats(){
 }
 function resetAll(){ S=emptyState(); localStorage.removeItem(KEY); saveNow(); }
 function exportJSON(){ return JSON.stringify({app:'pro-devis',v:1,exportedAt:new Date().toISOString(),state:S},null,2); }
+const PRE_RESTORE='prodevis.preRestore.v1';
+function snapshotBeforeRestore(){ try{ localStorage.setItem(PRE_RESTORE,JSON.stringify({at:new Date().toISOString(),state:S})); }catch(e){} }
+function hasPreRestore(){ try{ return !!localStorage.getItem(PRE_RESTORE); }catch(e){ return false; } }
+function restorePreRestore(){ try{ const raw=localStorage.getItem(PRE_RESTORE); if(!raw) return false; const p=JSON.parse(raw); importJSON(JSON.stringify({state:p.state})); localStorage.removeItem(PRE_RESTORE); return true; }catch(e){ return false; } }
 function importJSON(text){
   const p=JSON.parse(text);
   const st=p.state||p;
@@ -781,7 +792,7 @@ window.Store={
   newQuote, defaultItem, upsertQuote, getQuote, deleteQuote, setStatus, duplicateQuote,
   daysSince, lastTouch, needsFollowUp, FOLLOW_DAYS, locale,
   saveCustomer, findCustomerByName, touchCustomerFromQuote, saveProduct, bumpProductUse,
-  stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud, syncPending, renderSyncBar, setPending,
+  stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, snapshotBeforeRestore, hasPreRestore, restorePreRestore, defaultVat, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud, syncPending, renderSyncBar, setPending,
   get settings(){return S.settings;}, CUR
 };
 })();
@@ -2100,6 +2111,7 @@ function viewSettings(){
       '<div class="row" style="margin-bottom:8px"><button class="btn btn-primary" data-act="export">'+esc(t('set.exportAll'))+'</button></div>'+
       '<div class="hint" style="margin-bottom:12px">'+esc(t('set.exportAllHint'))+'</div>'+
       '<div class="row"><button class="btn" data-act="import">'+esc(t('set.importJson'))+'</button><button class="btn btn-danger" data-act="reset">'+esc(t('set.resetAll'))+'</button><a class="btn" href="#/privacy">'+esc(t('privacy.open'))+'</a></div>'+
+      (Store.hasPreRestore()?'<div class="row" style="margin-top:10px"><button class="btn" data-act="restore-previous">'+esc(t('set.restorePrevious'))+'</button></div>':'')+
       '<input id="import-file" type="file" accept="application/json" style="display:none">'+
     '</div></div>'+
     '<div class="panel"><div class="panel-head"><h3>'+esc(t('set.ai'))+'</h3></div><div class="panel-body">'+
@@ -2138,7 +2150,22 @@ function viewSettings(){
     if(imp) imp.addEventListener('change',e=>{
       const f=e.target.files[0]; if(!f) return;
       const r=new FileReader();
-      r.onload=()=>{ try{ Store.importJSON(r.result); toast(t('toast.imported'),'ok'); UI.render(); }catch(err){ toast(t('toast.importError'),'err'); } };
+      r.onload=async()=>{
+        let incoming=null;
+        try{ const p=JSON.parse(r.result); const st=p.state||p; if(!st||!Array.isArray(st.quotes)) throw new Error('invalid'); incoming=st; }
+        catch(err){ toast(t('toast.importError'),'err'); imp.value=''; return; }
+        const cur=S();
+        const n=o=>(o||[]).length;
+        const ask=t('set.restoreAsk',{q:n(incoming.quotes),c:n(incoming.customers),p:n(incoming.products),cq:n(cur.quotes),cc:n(cur.customers),cp:n(cur.products)});
+        const ok=await confirmBox(ask, t('set.restoreDo'));
+        if(!ok){ imp.value=''; return; }
+        try{
+          Store.snapshotBeforeRestore();
+          Store.importJSON(r.result);
+          toast(t('toast.imported'),'ok'); UI.render();
+        }catch(err){ toast(t('toast.importError'),'err'); }
+        imp.value='';
+      };
       r.readAsText(f);
     });
   },0);
@@ -2151,9 +2178,9 @@ function saveSettings(){
   st.defaults.lang=g('lang')||st.defaults.lang;
   st.defaults.docLang=g('docLang')||st.defaults.docLang;
   st.defaults.currency=g('currency')||st.defaults.currency;
-  st.defaults.vat=Number(g('vat'))||0;
-  st.defaults.validity=Number(g('validity'))||30;
-  st.defaults.deposit=Number(g('deposit'))||0;
+  const gv=g('vat'); if(gv!==undefined&&gv!==''){ const n=Number(gv); st.defaults.vat=isFinite(n)&&n>=0?n:st.defaults.vat; }
+  const gval=g('validity'); if(gval!==undefined&&gval!==''){ const n=Number(gval); if(isFinite(n)&&n>0) st.defaults.validity=n; }
+  const gdep=g('deposit'); if(gdep!==undefined&&gdep!==''){ const n=Number(gdep); if(isFinite(n)&&n>=0) st.defaults.deposit=n; }
   st.defaults.template=g('template')||st.defaults.template;
   st.defaults.payment=g('payment')||'';
   st.defaults.delivery=g('delivery')||'';
@@ -2600,6 +2627,9 @@ function save(silent){
   /* the number becomes visible the moment the quote is actually saved */
   const hn=$('#ed-head-num'); if(hn) hn.textContent=q.number;
   const hh=$('#ed-head-hint'); if(hh) hh.textContent='';
+  /* the address bar now names the saved quote, so "+ Nouveau devis" opens a NEW one
+     instead of silently reopening this one and overwriting it on the next save */
+  try{ if(location.hash!=='#/quote/'+q.id) history.replaceState(null,'','#/quote/'+q.id); }catch(e){}
   if(!silent) toast(t('toast.quoteSaved'),'ok');
   return q;
 }
@@ -3103,6 +3133,7 @@ document.addEventListener('click',e=>{
       setTimeout(()=>URL.revokeObjectURL(a.href),3000);
     },
     'import':()=>$('#import-file').click(),
+    'restore-previous':async()=>{ if(await confirmBox(t('set.restorePreviousAsk'),t('set.restoreDo'))){ if(Store.restorePreRestore()){ toast(t('toast.imported'),'ok'); UI.render(); } } },
     'reset':async()=>{ if(await confirmBox(t('set.resetConfirm'))){ Store.resetAll(); UI.render(); toast(t('toast.deleted'),'ok'); } },
     'sb-connect':()=>UI2.sbConnect(),
     'sb-newsync':()=>UI2.sbNewSyncId(),
