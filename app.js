@@ -236,6 +236,9 @@ const D = {
 'set.importJson':['Restaurer une sauvegarde','استعادة نسخة','Restore a backup'],
 'set.resetAll':['Effacer toutes les données','حذف جميع البيانات','Erase all data'],
 'set.resetConfirm':['Effacer tous les devis, clients et articles de cet appareil ?','حذف جميع العروض و الزبناء و المواد من هذا الجهاز؟','Erase every quote, customer and item on this device?'],
+'status.byManual':['Envoyé par vous le {d}','مُرسل من عندك ف {d}','Marked sent by you on {d}'],
+'status.byShare':['Envoyé par partage le {d}','مُرسل بالمشاركة ف {d}','Sent by sharing on {d}'],
+'set.numberNeedCounter':['La numérotation doit contenir un compteur, par exemple {0000}, sinon deux devis porteraient le même numéro.','الترقيم خاصو يكون فيه عداد، مثلا {0000}، وإلا جوج عروض ياخدو نفس الرقم.','The numbering must contain a counter such as {0000}, or two quotes would carry the same number.'],
 'val.cap':['Montant trop élevé : 10 000 000 DH est le maximum pour un seul montant.','المبلغ كبير بزاف: 10.000.000 درهم هو الحد الأقصى للمبلغ الواحد.','Amount too high: 10,000,000 DH is the ceiling for a single amount.'],
 'val.phone':['Numéro de téléphone invalide (8 à 15 chiffres).','رقم الهاتف ماشي صحيح (من 8 إلى 15 رقم).','Invalid phone number (8 to 15 digits).'],
 'val.ice':['ICE invalide : 15 chiffres attendus.','ICE ماشي صحيح: خاصو 15 رقم.','Invalid ICE: 15 digits expected.'],
@@ -606,12 +609,20 @@ function fmtDate(iso,lang){
 function monthKey(iso){ return (iso||'').slice(0,7); }
 
 /* ---- numbering ---- */
-function nextNumber(type){
-  const tpl=(S.settings.numbering[type]||'DEV-{0000}');
-  const n=(S.counters[type]||1);
+const NUMBER_TOKEN=/\{0+\}/;
+function buildNumber(tpl,n){
   const d=new Date();
   let out=tpl.replace(/\{YYYY\}/g,d.getFullYear()).replace(/\{YY\}/g,String(d.getFullYear()).slice(2)).replace(/\{MM\}/g,String(d.getMonth()+1).padStart(2,'0'));
-  out=out.replace(/\{(0+)\}/g,(m,zeros)=>String(n).padStart(zeros.length,'0'));
+  return out.replace(/\{(0+)\}/g,(m,zeros)=>String(n).padStart(zeros.length,'0'));
+}
+function nextNumber(type){
+  const tpl=(S.settings.numbering[type]||'DEV-{0000}');
+  let n=(S.counters[type]||1);
+  const taken=x=>(S.quotes||[]).some(q=>q&&q.number===x);
+  let out=buildNumber(tpl,n), guard=0;
+  /* a counter that fell behind imported data must not hand out a number that already exists */
+  while(taken(out)&&guard++<500){ n++; out=buildNumber(tpl,n); }
+  if(taken(out)) out=out+'-'+String(Date.now()).slice(-4);
   return out;
 }
 function bumpCounter(type){ S.counters[type]=(S.counters[type]||1)+1; }
@@ -695,9 +706,9 @@ function upsertQuote(q){
 }
 function getQuote(id){ return S.quotes.find(q=>q.id===id); }
 function deleteQuote(id){ S.quotes=S.quotes.filter(q=>q.id!==id); save(); }
-function setStatus(q,status){
+function setStatus(q,status,by){
   q.history=q.history||[];
-  q.history.unshift({at:new Date().toISOString(),status});
+  q.history.unshift({at:new Date().toISOString(),status,by:by||'manual'});
   q.status=status; q.updatedAt=new Date().toISOString(); save();
 }
 function duplicateQuote(q){
@@ -852,7 +863,7 @@ window.Store={
   newQuote, defaultItem, upsertQuote, getQuote, deleteQuote, setStatus, duplicateQuote,
   daysSince, lastTouch, needsFollowUp, FOLLOW_DAYS, locale,
   saveCustomer, findCustomerByName, touchCustomerFromQuote, saveProduct, bumpProductUse,
-  stats, defaultTerms, logActivity, resetAll, exportJSON, MAX_AMOUNT, phoneOk, iceOk, overCap, capViolation, backupDue, markBackup, exportBackup, renderBackupBar, importJSON, snapshotBeforeRestore, hasPreRestore, restorePreRestore, defaultVat, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud, syncPending, renderSyncBar, setPending,
+  stats, defaultTerms, logActivity, resetAll, exportJSON, MAX_AMOUNT, NUMBER_TOKEN, buildNumber, phoneOk, iceOk, overCap, capViolation, backupDue, markBackup, exportBackup, renderBackupBar, importJSON, snapshotBeforeRestore, hasPreRestore, restorePreRestore, defaultVat, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud, syncPending, renderSyncBar, setPending,
   get settings(){return S.settings;}, CUR
 };
 })();
@@ -2240,6 +2251,10 @@ function viewSettings(){
 function saveSettings(){
   const g=id=>{ const e=document.querySelector('#s_'+id); return e?e.value.trim():undefined; };
   const st=S().settings;
+  /* a template with no counter token would give every document the same number */
+  const nq0=g('numQuote'), ni0=g('numInvoice');
+  if(nq0!==undefined&&nq0!==''&&!Store.NUMBER_TOKEN.test(nq0)){ toast(t('set.numberNeedCounter'),'err'); const e=document.querySelector('#s_numQuote'); if(e) e.focus(); return; }
+  if(ni0!==undefined&&ni0!==''&&!Store.NUMBER_TOKEN.test(ni0)){ toast(t('set.numberNeedCounter'),'err'); const e=document.querySelector('#s_numInvoice'); if(e) e.focus(); return; }
   /* a wrong phone or ICE is refused, not saved with a warning */
   const ph0=g('phone'), ic0=g('ice');
   if(ph0&&!Store.phoneOk(ph0)){ toast(t('val.phone'),'err'); const e=document.querySelector('#s_phone'); if(e){ e.focus(); } return; }
@@ -2436,6 +2451,12 @@ function linesHTML(){
 }
 
 /* ---------- panels ---------- */
+function statusBy(q){
+  const e=((q&&q.history)||[]).find(x=>x&&x.status==='sent');
+  if(!e||!e.at) return '';
+  const d=Store.fmtDate(String(e.at).slice(0,10),I18N.getLang());
+  return e.by==='share' ? t('status.byShare',{d}) : t('status.byManual',{d});
+}
 function editorHTML(){
   const savedQ=Store.getQuote(W.id);
   const tot=totals();
@@ -2453,6 +2474,7 @@ function editorHTML(){
     '<div class="muted small" id="ed-dirty" style="display:'+(dirty?'inline':'none')+'">'+esc(t('edit.unsaved'))+'</div></div>'+
     '<div class="spacer"></div>'+
     UI.statusSelect(W)+
+    '<span class="muted small" id="ed-status-by" style="font-size:11px;max-width:170px">'+esc(statusBy(W))+'</span>'+
     '<button class="btn btn-primary" data-act="save">'+esc(t('action.save'))+'</button>'+
   '</div>'+
   (!String((W.company||{}).name||'').trim()?'<div class="card" style="margin-bottom:12px;padding:10px 12px;border-inline-start:3px solid var(--warn)"><div class="row" style="gap:10px;align-items:center"><div style="flex:1;min-width:0">'+esc(t('firstrun.bar'))+'</div><button class="btn btn-sm" data-act="first-run-identity">'+esc(t('firstrun.fill'))+'</button></div></div>':'')+
@@ -2652,7 +2674,7 @@ function bindInputs(root){
   });
 }
 
-window.Editor={panelsState,panelsSave,render,load,q,get W(){return W;},setW(v){W=v;},totals,refreshTotals,rerenderLines,rerenderCharges,markDirty,isDirty,bindInputs,
+window.Editor={panelsState,panelsSave,render,load,q,statusBy,get W(){return W;},setW(v){W=v;},totals,refreshTotals,rerenderLines,rerenderCharges,markDirty,isDirty,bindInputs,
   setDirty(v){dirty=v;},setRestored(v){restored=!!v;},saveDraft,scheduleDraft,clearDraft,getRestored(){return restored;},scheduleMini,getPath,setPath,clone,UNIT_OPTS,editorHTML,linesHTML,totalsHTML};
 /* the tab going to the background is how a phone loses a half-typed quote */
 window.addEventListener('pagehide',()=>{ if(dirty&&W) saveDraft(); });
@@ -2801,10 +2823,13 @@ function markAsSent(q){
   if(!q||!q.id) return false;
   const saved=Store.getQuote(q.id);
   if(!saved||(saved.status||'draft')!=='draft') return false;
-  Store.setStatus(saved,'sent');
+  Store.setStatus(saved,'sent','share');
   q.status='sent';
+  q.history=q.history||[];
+  q.history.unshift({at:new Date().toISOString(),status:'sent',by:'share'});
   const sel=document.querySelector('[data-status-for="'+q.id+'"]');
   if(sel) sel.value='sent';
+  const sb=document.getElementById('ed-status-by'); if(sb&&window.Editor&&Editor.statusBy) sb.textContent=Editor.statusBy(Editor.q());
   Store.logActivity('quote',t('toast.sent')+' · '+(q.number||''),{id:q.id});
   return true;
 }
@@ -2883,9 +2908,11 @@ function syncTermsToLang(prevLang,newLang){
 }
 function setStatus(v){
   const q=Editor.q();
-  q.status=v; q.history=q.history||[]; q.history.unshift({at:new Date().toISOString(),status:v});
-  if(Store.getQuote(q.id)){ Store.setStatus(Store.getQuote(q.id),v); }
+  const at=new Date().toISOString();
+  q.status=v; q.history=q.history||[]; q.history.unshift({at,status:v,by:'manual'});
+  if(Store.getQuote(q.id)){ Store.setStatus(Store.getQuote(q.id),v,'manual'); }
   else save(true);
+  const sb=document.getElementById('ed-status-by'); if(sb&&window.Editor&&Editor.statusBy) sb.textContent=Editor.statusBy(q);
   Editor.markDirty();
   toast(t('toast.statusChanged'),'ok');
 }
@@ -3229,7 +3256,7 @@ document.addEventListener('change',e=>{
     const id=sel.dataset.statusFor;
     if(window.EditorActions&&window.Editor&&Editor.q()&&Editor.q().id===id){ EditorActions.setStatus(sel.value); return; }
     const q=Store.getQuote(id);
-    if(q){ Store.setStatus(q,sel.value); toast(t('toast.statusChanged'),'ok'); UI.render(); }
+    if(q){ Store.setStatus(q,sel.value,'manual'); toast(t('toast.statusChanged'),'ok'); UI.render(); }
   }
 });
 
@@ -3245,7 +3272,16 @@ function boot(){
   /* first run: ask for the identity that prints on every quote, once, before the first quote */
   try{
     const asked=localStorage.getItem('prodevis.identityAsked')==='1';
-    if(!asked&&!(S().settings.company&&String(S().settings.company.name||'').trim())) setTimeout(()=>UI.firstRunIdentity&&UI.firstRunIdentity(),400);
+    if(!asked&&!(S().settings.company&&String(S().settings.company.name||'').trim())){
+      /* never stack over another dialog: wait until the screen is clear */
+      let tries=0;
+      const askWhenClear=()=>{
+        const busy=document.querySelector('#modal-root .modal, #modal-root .modal-backdrop');
+        if(busy){ if(tries++<20) setTimeout(askWhenClear,700); return; }
+        if(UI.firstRunIdentity) UI.firstRunIdentity();
+      };
+      setTimeout(askWhenClear,400);
+    }
   }catch(e){}
   // when the network comes back, push whatever was written offline
   window.addEventListener('online',()=>{ if(Store.remoteReady&&Store.remoteReady()) Store.pushRemote(); });
