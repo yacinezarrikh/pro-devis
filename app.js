@@ -1838,6 +1838,8 @@ function setLang(l){
   }
   Store.save();
   render();
+  /* the two bars live outside #view: they must follow the language too */
+  try{ if(Store.renderBackupBar) Store.renderBackupBar(); if(Store.renderSyncBar) Store.renderSyncBar(); }catch(e){}
 }
 function go(hash){ location.hash=hash; }
 
