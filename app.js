@@ -837,7 +837,7 @@ function renderBackupBar(){
     bar=document.createElement('div'); bar.id='backup-bar'; bar.className='sync-bar backup-bar'; bar.setAttribute('role','status');
     bar.innerHTML='<span class="sync-bar-t"></span><button type="button" class="btn btn-sm" id="backup-now"></button><button type="button" class="btn btn-sm btn-ghost" id="backup-later" aria-label="later">✕</button>';
     document.body.appendChild(bar);
-    bar.querySelector('#backup-now').addEventListener('click',()=>{ exportBackup(); toast(I18N.t('backup.done'),'ok'); });
+    bar.querySelector('#backup-now').addEventListener('click',()=>{ exportBackup(); const T=window.UI&&UI.toast; if(T) T(I18N.t('backup.done'),'ok'); });
     bar.querySelector('#backup-later').addEventListener('click',()=>{ try{ localStorage.setItem(BACKUP_SNOOZE,new Date().toISOString()); }catch(e){} renderBackupBar(); });
   }
   bar.querySelector('.sync-bar-t').textContent=I18N.t('backup.due');
