@@ -236,6 +236,14 @@ const D = {
 'set.importJson':['Restaurer une sauvegarde','استعادة نسخة','Restore a backup'],
 'set.resetAll':['Effacer toutes les données','حذف جميع البيانات','Erase all data'],
 'set.resetConfirm':['Effacer tous les devis, clients et articles de cet appareil ?','حذف جميع العروض و الزبناء و المواد من هذا الجهاز؟','Erase every quote, customer and item on this device?'],
+'val.cap':['Montant trop élevé : 10 000 000 DH est le maximum pour un seul montant.','المبلغ كبير بزاف: 10.000.000 درهم هو الحد الأقصى للمبلغ الواحد.','Amount too high: 10,000,000 DH is the ceiling for a single amount.'],
+'val.phone':['Numéro de téléphone invalide (8 à 15 chiffres).','رقم الهاتف ماشي صحيح (من 8 إلى 15 رقم).','Invalid phone number (8 to 15 digits).'],
+'val.ice':['ICE invalide : 15 chiffres attendus.','ICE ماشي صحيح: خاصو 15 رقم.','Invalid ICE: 15 digits expected.'],
+'edit.logoRemove':['Retirer le logo','حذف الشعار','Remove logo'],
+'backup.due':['Cela fait une semaine : pensez à sauvegarder vos données.','دازت سيمانة: فكر تأخذ نسخة احتياطية ديال البيانات.','It has been a week: remember to back up your data.'],
+'backup.now':['Sauvegarder','خذ نسخة','Back up'],
+'backup.done':['Sauvegarde téléchargée','تحميلات النسخة','Backup downloaded'],
+'toast.sent':['Devis marqué comme envoyé','العرض تسجل كمُرسل','Quote marked as sent'],
 'set.restoreAsk':['Remplacer vos {cq} devis, {cc} clients et {cp} articles par le contenu de ce fichier ({q} devis, {c} clients, {p} articles) ? Vos données actuelles seront gardées de côté.','تعويض {cq} عرض، {cc} زبون و {cp} مادة بالمحتوى ديال هاد الملف ({q} عرض، {c} زبون، {p} مادة)؟ البيانات الحالية غادي تتحفظ باش تقدر ترجع ليها.','Replace your {cq} quotes, {cc} customers and {cp} items with what this file holds ({q} quotes, {c} customers, {p} items)? Your current data is kept aside.'],
 'set.restoreDo':['Remplacer','عوّض','Replace'],
 'set.restorePrevious':['Rétablir mes données d’avant','رجّع البيانات السابقة','Bring back the previous data'],
@@ -741,7 +749,11 @@ function daysSince(iso){
 }
 function lastTouch(q){
   const f=(q&&q.followUps)||[];
-  return f.length? String(f[f.length-1].at||'').slice(0,10) : ((q&&q.issueDate)||'');
+  if(f.length) return String(f[f.length-1].at||'').slice(0,10);
+  /* the follow-up counter starts when the quote was really sent, not when it was written */
+  const sent=((q&&q.history)||[]).find(x=>x&&x.status==='sent');
+  if(sent&&sent.at) return String(sent.at).slice(0,10);
+  return (q&&q.issueDate)||'';
 }
 function needsFollowUp(q){
   if(!q||(q.type||'quote')!=='quote') return false;
@@ -772,6 +784,54 @@ function stats(){
   S.quotes.forEach(q=>{ const m=months.find(x=>x.key===monthKey(q.issueDate)); if(m){ m.count++; m.value+=computeTotals(q).ttc; } });
   return {by,total,acceptedValue,openValue,due,conv,months,count:all.length};
 }
+/* the house ceiling: no single amount above this ever reaches a document */
+const MAX_AMOUNT=10000000;
+const digitsOf=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
+function phoneOk(v){ const d=digitsOf(v); return d.length>=8&&d.length<=15; }
+function iceOk(v){ return /^[0-9]{15}$/.test(String(v==null?'':v).trim()); }
+function overCap(v){ const n=Number(v); return isFinite(n)&&Math.abs(n)>MAX_AMOUNT; }
+function capViolation(q){
+  let hit='';
+  ((q&&q.sections)||[]).forEach(sec=>(sec.items||[]).forEach(it=>{
+    if(!hit&&overCap(it.price)) hit='price';
+    if(!hit&&overCap((Number(it.qty)||0)*(Number(it.price)||0))) hit='line';
+  }));
+  ((q&&q.charges)||[]).forEach(c=>{ if(!hit&&overCap(c.amount)) hit='charge'; });
+  if(!hit&&overCap(q&&q.paidAmount)) hit='paid';
+  const gd=(q&&q.globalDiscount)||{};
+  if(!hit&&gd.type!=='percent'&&overCap(gd.value)) hit='discount';
+  return hit;
+}
+const BACKUP_KEY='prodevis.lastBackup', BACKUP_SNOOZE='prodevis.backupSnooze';
+function backupDue(){
+  try{
+    if(stateEmpty(S)) return false;
+    const ref=localStorage.getItem(BACKUP_KEY)||localStorage.getItem(BACKUP_SNOOZE)||'';
+    if(!ref) return true;
+    return daysSince(String(ref).slice(0,10))>=7;
+  }catch(e){ return false; }
+}
+function markBackup(){ try{ localStorage.setItem(BACKUP_KEY,new Date().toISOString()); localStorage.removeItem(BACKUP_SNOOZE); }catch(e){} }
+function exportBackup(){
+  const blob=new Blob([exportJSON()],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='pro-devis-sauvegarde-'+todayISO()+'.json'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  markBackup(); renderBackupBar();
+}
+function renderBackupBar(){
+  let bar=document.getElementById('backup-bar');
+  if(!backupDue()){ if(bar&&bar.parentNode) bar.parentNode.removeChild(bar); return; }
+  if(!bar){
+    bar=document.createElement('div'); bar.id='backup-bar'; bar.className='sync-bar backup-bar'; bar.setAttribute('role','status');
+    bar.innerHTML='<span class="sync-bar-t"></span><button type="button" class="btn btn-sm" id="backup-now"></button><button type="button" class="btn btn-sm btn-ghost" id="backup-later" aria-label="later">✕</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('#backup-now').addEventListener('click',()=>{ exportBackup(); toast(I18N.t('backup.done'),'ok'); });
+    bar.querySelector('#backup-later').addEventListener('click',()=>{ try{ localStorage.setItem(BACKUP_SNOOZE,new Date().toISOString()); }catch(e){} renderBackupBar(); });
+  }
+  bar.querySelector('.sync-bar-t').textContent=I18N.t('backup.due');
+  bar.querySelector('#backup-now').textContent=I18N.t('backup.now');
+}
 function resetAll(){ S=emptyState(); localStorage.removeItem(KEY); saveNow(); }
 function exportJSON(){ return JSON.stringify({app:'pro-devis',v:1,exportedAt:new Date().toISOString(),state:S},null,2); }
 const PRE_RESTORE='prodevis.preRestore.v1';
@@ -792,7 +852,7 @@ window.Store={
   newQuote, defaultItem, upsertQuote, getQuote, deleteQuote, setStatus, duplicateQuote,
   daysSince, lastTouch, needsFollowUp, FOLLOW_DAYS, locale,
   saveCustomer, findCustomerByName, touchCustomerFromQuote, saveProduct, bumpProductUse,
-  stats, defaultTerms, logActivity, resetAll, exportJSON, importJSON, snapshotBeforeRestore, hasPreRestore, restorePreRestore, defaultVat, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud, syncPending, renderSyncBar, setPending,
+  stats, defaultTerms, logActivity, resetAll, exportJSON, MAX_AMOUNT, phoneOk, iceOk, overCap, capViolation, backupDue, markBackup, exportBackup, renderBackupBar, importJSON, snapshotBeforeRestore, hasPreRestore, restorePreRestore, defaultVat, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud, syncPending, renderSyncBar, setPending,
   get settings(){return S.settings;}, CUR
 };
 })();
@@ -1687,8 +1747,11 @@ function firstRunIdentity(force){
         if(!name){ toast(t('firstrun.needName'),'err'); const el=root.querySelector('#fr_name'); if(el) el.focus(); return; }
         const st=S();
         const next=Object.assign({},st.settings.company,{name:name});
-        const ice=g('fr_ice'); if(ice) next.ice=ice;
-        const ph=g('fr_phone'); if(ph) next.phone=ph;
+        const ice=g('fr_ice'), ph=g('fr_phone');
+        if(ph&&!Store.phoneOk(ph)){ toast(t('val.phone'),'err'); const el=root.querySelector('#fr_phone'); if(el) el.focus(); return; }
+        if(ice&&!Store.iceOk(ice)){ toast(t('val.ice'),'err'); const el=root.querySelector('#fr_ice'); if(el) el.focus(); return; }
+        if(ice) next.ice=ice;
+        if(ph) next.phone=ph;
         const ci=g('fr_city'); if(ci) next.city=ci;
         st.settings.company=next;
         /* a quote already open carries its own copy of the identity: fill that too, or the page keeps the placeholder */
@@ -1945,6 +2008,8 @@ function customerModal(cust){
       root.querySelector('[data-save]').addEventListener('click',()=>{
         const g=id=>{ const e=root.querySelector('#f_'+id); return e?e.value.trim():''; };
         if(!g('name')){ toast(t('val.required'),'err'); return; }
+        if(g('phone')&&!Store.phoneOk(g('phone'))){ toast(t('val.phone'),'err'); const e=root.querySelector('#f_phone'); if(e) e.focus(); return; }
+        if(g('ice')&&!Store.iceOk(g('ice'))){ toast(t('val.ice'),'err'); const e=root.querySelector('#f_ice'); if(e) e.focus(); return; }
         Store.saveCustomer({id:cust?cust.id:undefined,name:g('name'),company:g('company'),phone:g('phone'),email:g('email'),taxId:g('taxId'),ice:g('ice'),address:g('address')});
         close(); UI.render(); toast(t('toast.customerSaved'),'ok');
       });
@@ -1987,7 +2052,7 @@ function viewProducts(){
   return wrap;
 }
 function productModal(prod){
-  const p=prod||{ref:'',name:'',description:'',category:'',type:'service',price:0,vat:Number(S().settings.defaults.vat)||20};
+  const p=prod||{ref:'',name:'',description:'',category:'',type:'service',price:0,vat:Store.defaultVat()};
   modal({title:prod?t('prod.edit'):t('prod.add'),
     bodyHTML:'<div class="grid g2">'+
       '<div class="field"><label>'+esc(t('common.ref'))+'</label><input id="f_ref" value="'+esc(p.ref||'')+'"></div>'+
@@ -2003,6 +2068,7 @@ function productModal(prod){
       root.querySelector('[data-save]').addEventListener('click',()=>{
         const g=id=>{ const e=root.querySelector('#f_'+id); return e?e.value.trim():''; };
         if(!g('name')){ toast(t('val.required'),'err'); return; }
+        if(Store.overCap(Number(g('price'))||0)){ toast(t('val.cap'),'err'); const e=root.querySelector('#f_price'); if(e) e.focus(); return; }
         Store.saveProduct({id:prod?prod.id:undefined,ref:g('ref'),name:g('name'),description:g('description'),category:g('category'),unit:g('unit')||'u',type:g('type'),price:Number(g('price'))||0,vat:Number(g('vat'))||0});
         close(); UI.render(); toast(t('toast.productSaved'),'ok');
       });
@@ -2084,7 +2150,7 @@ function viewSettings(){
       f('ice','ICE',co.ice)+f('if','IF',co.if)+f('rc','RC',co.rc)+f('patente',t('edit.patente'),co.patente)+
       f('vatNumber',t('edit.vatNumber'),co.vatNumber)+f('siren','SIREN / SIRET',co.siren)+
       '<div style="grid-column:1/-1">'+f('bank',t('edit.bank'),co.bank)+'</div>'+
-      '<div style="grid-column:1/-1"><div class="field"><label>'+esc(t('edit.logo'))+'</label><div class="row"><input id="s_logo" type="file" accept="image/*" style="max-width:230px"><span id="logo-preview">'+(co.logo?'<img src="'+co.logo+'" style="max-height:38px">':'')+'</span></div></div></div>'+
+      '<div style="grid-column:1/-1"><div class="field"><label>'+esc(t('edit.logo'))+'</label><div class="row"><input id="s_logo" type="file" accept="image/*" style="max-width:230px"><span id="logo-preview">'+(co.logo?'<img src="'+co.logo+'" style="max-height:38px">':'')+'</span>'+(co.logo?'<button class="btn btn-sm" data-act="logo-remove">'+esc(t('edit.logoRemove'))+'</button>':'')+'</div></div></div>'+
     '</div></div>'+
     '<div>'+
     '<div class="panel" style="margin-bottom:14px"><div class="panel-head"><h3>'+esc(t('set.defaults'))+'</h3></div><div class="panel-body grid g2">'+
@@ -2174,6 +2240,10 @@ function viewSettings(){
 function saveSettings(){
   const g=id=>{ const e=document.querySelector('#s_'+id); return e?e.value.trim():undefined; };
   const st=S().settings;
+  /* a wrong phone or ICE is refused, not saved with a warning */
+  const ph0=g('phone'), ic0=g('ice');
+  if(ph0&&!Store.phoneOk(ph0)){ toast(t('val.phone'),'err'); const e=document.querySelector('#s_phone'); if(e){ e.focus(); } return; }
+  if(ic0&&!Store.iceOk(ic0)){ toast(t('val.ice'),'err'); const e=document.querySelector('#s_ice'); if(e){ e.focus(); } return; }
   ['name','phone','address','email','website','ice','if','rc','patente','vatNumber','siren','bank'].forEach(k=>{ const v=g(k); if(v!==undefined) st.company[k]=v; });
   st.defaults.lang=g('lang')||st.defaults.lang;
   st.defaults.docLang=g('docLang')||st.defaults.docLang;
@@ -2605,6 +2675,7 @@ function renderFromW(){
   return wrap;
 }
 function quoteProblem(q){
+  if(Store.capViolation(q)) return 'val.cap';
   if(!String(((q||{}).customer||{}).name||'').trim()) return 'val.quoteCustomer';
   const priced=((q||{}).sections||[]).some(sec=>(sec.items||[]).some(it=>String(it.description||'').trim()&&Number(it.price)>0));
   const tot=Store.computeTotals(q);
@@ -2725,11 +2796,24 @@ function shareText(q){
   if((q.company||{}).name) lines.push('',q.company.name);
   return lines.join('\n');
 }
+/* a quote leaves «brouillon» only when it is really sent */
+function markAsSent(q){
+  if(!q||!q.id) return false;
+  const saved=Store.getQuote(q.id);
+  if(!saved||(saved.status||'draft')!=='draft') return false;
+  Store.setStatus(saved,'sent');
+  q.status='sent';
+  const sel=document.querySelector('[data-status-for="'+q.id+'"]');
+  if(sel) sel.value='sent';
+  Store.logActivity('quote',t('toast.sent')+' · '+(q.number||''),{id:q.id});
+  return true;
+}
 function whatsapp(){
   const q=requireSaved(); if(!q) return;
   const txt=shareText(q);
   const phone=waNumber((q.customer||{}).phone||'');
   const url='https://wa.me/'+(phone?phone:'')+'?text='+encodeURIComponent(txt);
+  markAsSent(q);
   window.open(url,'_blank');
 }
 function email(){
@@ -2738,6 +2822,7 @@ function email(){
   const subject=I18N.tl(q.lang||'fr','share.emailSubject',{n:q.number||''});
   const body=txt;
   const to=(q.customer||{}).email||'';
+  markAsSent(q);
   window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
 }
 async function share(){
@@ -3126,13 +3211,9 @@ document.addEventListener('click',e=>{
     'prod-edit':()=>UI2.productModal(S().products.find(p=>p.id===el.dataset.id)),
     'prod-del':async()=>{ const p=S().products.find(x=>x.id===el.dataset.id); if(!p) return; if(await confirmBox(t('action.delete')+' ?')){ S().products=S().products.filter(x=>x.id!==p.id); Store.save(); UI.render(); toast(t('toast.deleted'),'ok'); } },
     'settings-save':()=>UI2.saveSettings(),
-    'export':()=>{
-      const blob=new Blob([Store.exportJSON()],{type:'application/json'});
-      const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-      a.download='pro-devis-sauvegarde-'+Store.todayISO()+'.json'; a.click();
-      setTimeout(()=>URL.revokeObjectURL(a.href),3000);
-    },
+    'export':()=>{ Store.exportBackup(); toast(t('backup.done'),'ok'); },
     'import':()=>$('#import-file').click(),
+    'logo-remove':()=>{ S().settings.company.logo=''; Store.saveNow(); UI.render(); toast(t('action.saved'),'ok'); },
     'restore-previous':async()=>{ if(await confirmBox(t('set.restorePreviousAsk'),t('set.restoreDo'))){ if(Store.restorePreRestore()){ toast(t('toast.imported'),'ok'); UI.render(); } } },
     'reset':async()=>{ if(await confirmBox(t('set.resetConfirm'))){ Store.resetAll(); UI.render(); toast(t('toast.deleted'),'ok'); } },
     'sb-connect':()=>UI2.sbConnect(),
@@ -3169,6 +3250,7 @@ function boot(){
   // when the network comes back, push whatever was written offline
   window.addEventListener('online',()=>{ if(Store.remoteReady&&Store.remoteReady()) Store.pushRemote(); });
   Store.renderSyncBar();
+  try{ Store.renderBackupBar(); }catch(e){}
   // pull before any push: a device that just connected must not overwrite the cloud row
   if(Store.remoteReady&&Store.remoteReady()){
     Store.syncWithCloud().then(res=>{
