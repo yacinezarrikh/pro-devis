@@ -674,8 +674,11 @@ function computeTotals(q){
   const charges=(q.charges||[]).filter(c=>Number(c.amount));
   let chargesTotal=0; charges.forEach(c=>chargesTotal+=round2(Number(c.amount)||0));
   const vatMap={};
+  /* the document's own tax status decides: a document issued by a business that does not charge
+     VAT carries no VAT at all, whatever a line still remembers */
+  const vatAllowed=((q&&q.company&&q.company.status)?q.company.status==='assujetti':true);
   const addVat=(base,rate)=>{
-    if(!rate) return;
+    if(!rate||!vatAllowed) return;
     vatMap[rate]=(vatMap[rate]||0)+base*rate/100;
   };
   lines.forEach(it=>{ addVat(it._net*ratio, Number(it.vat)||0); });
