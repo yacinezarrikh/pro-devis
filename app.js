@@ -239,6 +239,7 @@ const D = {
 'status.byManual':['Envoyé par vous le {d}','مُرسل من عندك ف {d}','Marked sent by you on {d}'],
 'status.byShare':['Envoyé par partage le {d}','مُرسل بالمشاركة ف {d}','Sent by sharing on {d}'],
 'set.numberNeedCounter':['La numérotation doit contenir un compteur, par exemple {0000}, sinon deux devis porteraient le même numéro.','الترقيم خاصو يكون فيه عداد، مثلا {0000}، وإلا جوج عروض ياخدو نفس الرقم.','The numbering must contain a counter such as {0000}, or two quotes would carry the same number.'],
+'val.quoteLineDesc':['Donnez une description aux lignes qui ont un prix.','عطي وصف للسطور اللي فيهم الثمن.','Give a description to the lines that carry a price.'],
 'val.cap':['Montant trop élevé : 10 000 000 DH est le maximum pour un seul montant.','المبلغ كبير بزاف: 10.000.000 درهم هو الحد الأقصى للمبلغ الواحد.','Amount too high: 10,000,000 DH is the ceiling for a single amount.'],
 'val.phone':['Numéro de téléphone invalide (8 à 15 chiffres).','رقم الهاتف ماشي صحيح (من 8 إلى 15 رقم).','Invalid phone number (8 to 15 digits).'],
 'val.ice':['ICE invalide : 15 chiffres attendus.','ICE ماشي صحيح: خاصو 15 رقم.','Invalid ICE: 15 digits expected.'],
@@ -2706,9 +2707,14 @@ function renderFromW(){
 function quoteProblem(q){
   if(Store.capViolation(q)) return 'val.cap';
   if(!String(((q||{}).customer||{}).name||'').trim()) return 'val.quoteCustomer';
-  const priced=((q||{}).sections||[]).some(sec=>(sec.items||[]).some(it=>String(it.description||'').trim()&&Number(it.price)>0));
+  const items=[];
+  ((q||{}).sections||[]).forEach(sec=>(sec.items||[]).forEach(it=>items.push(it||{})));
+  const priced=items.filter(it=>Number(it.price)>0);
+  /* say which thing is missing: a price with no description is a different fix from no priced line */
+  if(!priced.length) return 'val.quoteLines';
+  if(priced.some(it=>!String(it.description||'').trim())) return 'val.quoteLineDesc';
   const tot=Store.computeTotals(q);
-  if(!priced||!(tot.ttc>0)) return 'val.quoteLines';
+  if(!(tot.ttc>0)) return 'val.quoteLines';
   return '';
 }
 function save(silent){
