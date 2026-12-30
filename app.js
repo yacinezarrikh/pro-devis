@@ -2947,7 +2947,7 @@ function depositAsk(){
         d.parentId=q.id; d.parentNumber=q.number||'';
         d.issueDate=Store.todayISO(); d.validUntil=''; d.paidAmount=0; d.depositPct=0;
         d.history=[]; d.createdAt=new Date().toISOString(); d.updatedAt=d.createdAt;
-        d.projectTitle=t('doc.depositLine')+' '+t('doc.onQuote').toLowerCase()+' '+(q.number||'');
+        d.projectTitle=t('doc.depositLine')+' '+(q.number||'');
         d.sections=[{id:Store.uid(),name:'',items:[{id:Store.uid(),ref:'',description:t('doc.depositLine')+' '+(q.number||''),qty:1,unit:'forfait',price:Store.round2(v/(1+rate/100)),discount:0,vat:rate}]}];
         d.charges=[]; d.globalDiscount={type:'percent',value:0};
         Store.upsertQuote(d); Store.bumpCounter('deposit');
