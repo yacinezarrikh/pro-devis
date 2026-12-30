@@ -369,7 +369,8 @@ const D = {
 'set.activity.commercial':['Commercial / artisanal (plafond 500 000 DH)','تجاري / حرفي (سقف 500.000 درهم)','Commercial / artisanal (ceiling 500,000 DH)'],
 'vat.notApplicable':['TVA non applicable','الضريبة ما كتطبقش','VAT does not apply'],
 'vat.offBar':['Statut : pas de TVA. Les lignes de ce document ne portent pas de TVA et le papier porte la mention d’exonération.','الوضع: بلا ضريبة. السطور ديال هاد الوثيقة ما فيهاش الضريبة و الورقة فيها ذكر الإعفاء.','Status: no VAT. Lines on this document carry no VAT and the paper states the exemption.'],
-'vat.ceiling':['Plafond auto-entrepreneur','سقف المقاول الذاتي','Self-employed ceiling'],
+'vat.ceiling':['Encaissé cette année / plafond','المحصل هاد العام / السقف','Collected this year / ceiling'],
+'vat.ceilingHint':['Le plafond de l’auto-entrepreneur se mesure sur le chiffre d’affaires encaissé (loi 114-13, art. 1 ; CGI art. 42 bis) : 200 000 DH pour les services, 500 000 DH pour le commercial, l’industriel et l’artisanal. Le compteur additionne l’argent réellement reçu sur les factures et factures d’acompte émises cette année.','سقف المقاول الذاتي كيتقاس على رقم الأعمال المحصل (القانون 114.13، المادة 1؛ المدونة العامة للضرائب المادة 42 مكرر) : 200.000 درهم للخدمات و 500.000 درهم للتجاري و الصناعي و الحرفي. العداد كيجمع الفلوس اللي توصلو فعلا على الفواتير و فواتير التسبيق اللي خرجو هاد العام.','The self-employed ceiling is measured on turnover collected (law 114-13 art. 1; CGI art. 42 bis): 200,000 DH for services, 500,000 DH for commercial, industrial and artisanal. The counter adds the money actually received on invoices and deposit invoices issued this year.'],
 'doc.exemptLabel':['TVA','الضريبة على القيمة المضافة','VAT'],
 'doc.exemptAuto':['TVA non applicable — auto-entrepreneur.','الضريبة على القيمة المضافة غير قابلة للتطبيق — مقاول ذاتي.','VAT not applicable — self-employed business.'],
 'doc.exemptNone':['TVA non applicable — non assujetti.','الضريبة على القيمة المضافة غير قابلة للتطبيق — غير خاضع.','VAT not applicable — not registered.'],
@@ -730,9 +731,11 @@ function vatApplies(){ return companyStatus()==='assujetti'; }
 function newLineVat(){ return vatApplies()?defaultVat():0; }
 function ceilingAmount(){ const c=S.settings.company||{}; return (c.activity==='commercial')?500000:200000; }
 function turnoverThisYear(){
+  /* loi 114-13 art. 1 and CGI art. 42 bis: the ceiling is on the chiffre d'affaires ENCAISSÉ,
+     so this adds the money actually received on invoices and deposit invoices issued this year */
   const y=todayISO().slice(0,4);
-  return round2((S.quotes||[]).filter(q=>q&&q.type==='invoice'&&String(q.issueDate||'').slice(0,4)===y&&q.status!=='draft')
-    .reduce((sum,q)=>sum+computeTotals(q).ttc,0));
+  return round2((S.quotes||[]).filter(q=>q&&(q.type==='invoice'||q.type==='deposit')&&String(q.issueDate||'').slice(0,4)===y)
+    .reduce((sum,q)=>sum+(computeTotals(q).paid||0),0));
 }
 function defaultVat(){ const v=S.settings.defaults.vat; if(v===''||v==null) return 20; const n=Number(v); return isFinite(n)?n:20; }
 function defaultItem(){ return {id:uid(),ref:'',description:'',qty:1,unit:'u',price:0,discount:0,vat:newLineVat()}; }
@@ -2237,6 +2240,7 @@ function viewSettings(){
     '<div class="panel"><div class="panel-head"><h3>'+esc(t('set.company'))+'</h3></div><div class="panel-body grid g2">'+
       '<div class="field"><label for="s_status">'+esc(t('set.status'))+'</label><select id="s_status">'+[['assujetti',t('set.status.vat')],['auto',t('set.status.auto')],['non',t('set.status.none')]].map(o=>'<option value="'+o[0]+'"'+(Store.companyStatus()===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select><div class="hint">'+esc(t('set.statusHint'))+'</div></div>'+
       '<div class="field"><label for="s_activity">'+esc(t('set.activity'))+'</label><select id="s_activity">'+[['services',t('set.activity.services')],['commercial',t('set.activity.commercial')]].map(o=>'<option value="'+o[0]+'"'+(co.activity===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></div>'+
+      (Store.companyStatus()==='auto'?'<div style="grid-column:1/-1" class="hint">'+esc(t('vat.ceilingHint'))+' — '+esc(t('vat.ceiling'))+' : '+esc(m(Store.turnoverThisYear()))+' / '+esc(m(Store.ceilingAmount()))+'</div>':'')+
       f('name',t('edit.companyName'),co.name)+f('phone',t('edit.phone'),co.phone)+
       '<div style="grid-column:1/-1">'+f('address',t('edit.address'),co.address)+'</div>'+
       f('email',t('edit.email'),co.email)+f('website',t('edit.website'),co.website)+
