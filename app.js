@@ -359,6 +359,20 @@ const D = {
 'doc.quote':['DEVIS','عرض سعر','QUOTATION'],
 'doc.invoice':['FACTURE','فاتورة','INVOICE'],
 'terms.deposit.pay':['Payable à réception de la facture d’acompte.','يُدفع عند استلام فاتورة التسبيق.','Payable on receipt of the deposit invoice.'],
+'set.status':['Statut fiscal','الوضع الضريبي','Tax status'],
+'set.status.vat':['Assujetti à la TVA','خاضع للضريبة على القيمة المضافة','Registered for VAT'],
+'set.status.auto':['Auto-entrepreneur (مقاول ذاتي)','مقاول ذاتي','Self-employed (auto-entrepreneur)'],
+'set.status.none':['Non assujetti','غير خاضع','Not registered'],
+'set.statusHint':['Un auto-entrepreneur ne facture pas la TVA. Les documents déjà enregistrés gardent la TVA avec laquelle ils ont été émis.','المقاول الذاتي ما كيفوترش الضريبة على القيمة المضافة. الوثائق المسجلة كتحتفظ بالضريبة اللي خرجات بها.','A self-employed business does not charge VAT. Documents already saved keep the VAT they were issued with.'],
+'set.activity':['Activité','النشاط','Activity'],
+'set.activity.services':['Services (plafond 200 000 DH)','خدمات (سقف 200.000 درهم)','Services (ceiling 200,000 DH)'],
+'set.activity.commercial':['Commercial / artisanal (plafond 500 000 DH)','تجاري / حرفي (سقف 500.000 درهم)','Commercial / artisanal (ceiling 500,000 DH)'],
+'vat.notApplicable':['TVA non applicable','الضريبة ما كتطبقش','VAT does not apply'],
+'vat.offBar':['Statut : pas de TVA. Les lignes de ce document ne portent pas de TVA et le papier porte la mention d’exonération.','الوضع: بلا ضريبة. السطور ديال هاد الوثيقة ما فيهاش الضريبة و الورقة فيها ذكر الإعفاء.','Status: no VAT. Lines on this document carry no VAT and the paper states the exemption.'],
+'vat.ceiling':['Plafond auto-entrepreneur','سقف المقاول الذاتي','Self-employed ceiling'],
+'doc.exemptLabel':['TVA','الضريبة على القيمة المضافة','VAT'],
+'doc.exemptAuto':['TVA non applicable — auto-entrepreneur.','الضريبة على القيمة المضافة غير قابلة للتطبيق — مقاول ذاتي.','VAT not applicable — self-employed business.'],
+'doc.exemptNone':['TVA non applicable — non assujetti.','الضريبة على القيمة المضافة غير قابلة للتطبيق — غير خاضع.','VAT not applicable — not registered.'],
 'doc.depositTitle':['FACTURE D’ACOMPTE','فاتورة تسبيق','DEPOSIT INVOICE'],
 'doc.onQuote':['Sur devis','على العرض','On quotation'],
 'doc.depositLine':['Acompte sur devis','تسبيق على العرض','Deposit on quotation'],
@@ -457,7 +471,7 @@ function emptyState(){
   return {
     v:1,
     settings:{
-      company:{name:'',logo:'',address:'',city:'',phone:'',email:'',website:'',ice:'',if:'',rc:'',patente:'',vatNumber:'',siren:'',bank:'',capital:''},
+      company:{name:'',logo:'',address:'',city:'',phone:'',email:'',website:'',ice:'',if:'',rc:'',patente:'',vatNumber:'',siren:'',bank:'',capital:'',status:'assujetti',activity:'services'},
       defaults:{lang:'fr',docLang:'fr',currency:'MAD',vat:20,template:'modern',validity:30,deposit:0,payment:'',delivery:'',notes:''},
       numbering:{quote:'DEV-{YYYY}-{0000}',invoice:'FAC-{YYYY}-{0000}',deposit:'ACO-{YYYY}-{0000}'},
       brand:{color:'#1d4ed8'},
@@ -707,8 +721,18 @@ function defaultTerms(kind,lang,custom){
   return I18N.tl(lang||'fr','terms.'+kind+'.default');
 }
 /* 0 is a real choice (a business that is not registered for VAT), so it must not fall back to 20 */
+/* the company's tax status decides whether VAT exists at all */
+function companyStatus(){ const c=(S.settings&&S.settings.company)||{}; const v=c.status; return (v==='auto'||v==='non')?v:'assujetti'; }
+function vatApplies(){ return companyStatus()==='assujetti'; }
+function newLineVat(){ return vatApplies()?defaultVat():0; }
+function ceilingAmount(){ const c=S.settings.company||{}; return (c.activity==='commercial')?500000:200000; }
+function turnoverThisYear(){
+  const y=todayISO().slice(0,4);
+  return round2((S.quotes||[]).filter(q=>q&&q.type==='invoice'&&String(q.issueDate||'').slice(0,4)===y&&q.status!=='draft')
+    .reduce((sum,q)=>sum+computeTotals(q).ttc,0));
+}
 function defaultVat(){ const v=S.settings.defaults.vat; if(v===''||v==null) return 20; const n=Number(v); return isFinite(n)?n:20; }
-function defaultItem(){ return {id:uid(),ref:'',description:'',qty:1,unit:'u',price:0,discount:0,vat:defaultVat()}; }
+function defaultItem(){ return {id:uid(),ref:'',description:'',qty:1,unit:'u',price:0,discount:0,vat:newLineVat()}; }
 
 function logActivity(kind,text,meta){
   S.activity.unshift({id:uid(),kind,text,meta:meta||null,at:new Date().toISOString()});
@@ -879,7 +903,7 @@ window.Store={
   newQuote, defaultItem, upsertQuote, getQuote, deleteQuote, setStatus, duplicateQuote,
   daysSince, lastTouch, needsFollowUp, FOLLOW_DAYS, locale,
   saveCustomer, findCustomerByName, touchCustomerFromQuote, saveProduct, bumpProductUse,
-  stats, defaultTerms, logActivity, resetAll, exportJSON, MAX_AMOUNT, numType, NUMBER_TOKEN, buildNumber, phoneOk, iceOk, overCap, capViolation, backupDue, markBackup, exportBackup, renderBackupBar, importJSON, snapshotBeforeRestore, hasPreRestore, restorePreRestore, defaultVat, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud, syncPending, renderSyncBar, setPending,
+  stats, defaultTerms, logActivity, resetAll, exportJSON, MAX_AMOUNT, numType, companyStatus, vatApplies, newLineVat, ceilingAmount, turnoverThisYear, NUMBER_TOKEN, buildNumber, phoneOk, iceOk, overCap, capViolation, backupDue, markBackup, exportBackup, renderBackupBar, importJSON, snapshotBeforeRestore, hasPreRestore, restorePreRestore, defaultVat, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud, syncPending, renderSyncBar, setPending,
   get settings(){return S.settings;}, CUR
 };
 })();
@@ -1133,6 +1157,18 @@ function secSubRow(L,name,amount,cur){
   tr.innerHTML='<td colspan="6" style="text-align:end" dir="auto">'+esc(name)+'</td><td class="num">'+money(amount,cur,L)+'</td>';
   return tr;
 }
+/* a document keeps the VAT it was issued with: only a document with no VAT groups can show the exemption */
+function vatAppliesFor(q){
+  if(q&&q.company&&q.company.status) return q.company.status==='assujetti';
+  return Store.vatApplies();
+}
+function exemptText(L){
+  const c=(Store.state.settings.company||{});
+  if(c.exemptText&&String(c.exemptText).trim()) return String(c.exemptText).trim();
+  const st=Store.companyStatus();
+  if(st==='auto') return I18N.tl(L,'doc.exemptAuto');
+  return I18N.tl(L,'doc.exemptNone');
+}
 function totalsBlock(q,L,tot){
   const cur=q.currency, wrap=el('div','d-totals');
   const t=el('table'); const rows=[];
@@ -1142,7 +1178,11 @@ function totalsBlock(q,L,tot){
   if(tot.chargesTotal>0) add(I18N.tl(L,'edit.extraCharges'),fmtMoney(tot.chargesTotal,cur,L));
   if(tot.discount>0||tot.chargesTotal>0) add(I18N.tl(L,'doc.taxable'),fmtMoney(tot.taxable,cur,L));
   tot.vatGroups.forEach(g=>add(I18N.tl(L,'doc.vatLine',{r:g.rate}),fmtMoney(g.amount,cur,L)));
-  if(!tot.vatGroups.length) add(I18N.tl(L,'doc.vatTotal'),fmtMoney(0,cur,L));
+  if(!tot.vatGroups.length){
+    /* a self-employed or non-registered business states the exemption, it does not print a 0 VAT row */
+    if(!vatAppliesFor(q)){ const ex=el('div','d-exempt'); ex.textContent=exemptText(L); wrap.appendChild(ex); }
+    else add(I18N.tl(L,'doc.vatTotal'),fmtMoney(0,cur,L));
+  }
   add(I18N.tl(L,'doc.totalTTC'),fmtMoney(tot.ttc,cur,L),'grand');
   /* money already received must appear on the paper, or the client is asked for it twice */
   if(tot.paid>0){
@@ -1904,6 +1944,7 @@ function viewDashboard(){
     kpi(t('dash.acceptedValue'),'<span class="sm">'+m(st.acceptedValue)+'</span>')+
     kpi(t('dash.due'),'<span class="sm">'+m(st.due)+'</span>')+
     kpi(t('dash.conversion'),st.conv+'%')+
+    (Store.companyStatus()==='auto'?kpi(t('vat.ceiling'),'<span class="sm">'+m(Store.turnoverThisYear())+' / '+m(Store.ceilingAmount())+'</span>',(Store.turnoverThisYear()>=Store.ceilingAmount()?'warn':'')):'' )+
   '</div>'+
   followCard+
   '<div class="grid g2" style="margin-bottom:16px">'+
@@ -2191,6 +2232,8 @@ function viewSettings(){
   '<div class="row" style="margin-bottom:14px"><h1 style="font-size:22px">'+esc(t('set.title'))+'</h1><div class="spacer"></div><button class="btn btn-primary" data-act="settings-save">'+esc(t('action.save'))+'</button></div>'+
   '<div class="grid g2">'+
     '<div class="panel"><div class="panel-head"><h3>'+esc(t('set.company'))+'</h3></div><div class="panel-body grid g2">'+
+      '<div class="field"><label for="s_status">'+esc(t('set.status'))+'</label><select id="s_status">'+[['assujetti',t('set.status.vat')],['auto',t('set.status.auto')],['non',t('set.status.none')]].map(o=>'<option value="'+o[0]+'"'+(Store.companyStatus()===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select><div class="hint">'+esc(t('set.statusHint'))+'</div></div>'+
+      '<div class="field"><label for="s_activity">'+esc(t('set.activity'))+'</label><select id="s_activity">'+[['services',t('set.activity.services')],['commercial',t('set.activity.commercial')]].map(o=>'<option value="'+o[0]+'"'+(co.activity===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></div>'+
       f('name',t('edit.companyName'),co.name)+f('phone',t('edit.phone'),co.phone)+
       '<div style="grid-column:1/-1">'+f('address',t('edit.address'),co.address)+'</div>'+
       f('email',t('edit.email'),co.email)+f('website',t('edit.website'),co.website)+
@@ -2296,6 +2339,9 @@ function saveSettings(){
   if(ph0&&!Store.phoneOk(ph0)){ toast(t('val.phone'),'err'); const e=document.querySelector('#s_phone'); if(e){ e.focus(); } return; }
   if(ic0&&!Store.iceOk(ic0)){ toast(t('val.ice'),'err'); const e=document.querySelector('#s_ice'); if(e){ e.focus(); } return; }
   ['name','phone','address','email','website','ice','if','rc','patente','vatNumber','siren','bank'].forEach(k=>{ const v=g(k); if(v!==undefined) st.company[k]=v; });
+  const gst=g('status'), gac=g('activity');
+  if(gst!==undefined&&gst) st.company.status=gst;
+  if(gac!==undefined&&gac) st.company.activity=gac;
   st.defaults.lang=g('lang')||st.defaults.lang;
   st.defaults.docLang=g('docLang')||st.defaults.docLang;
   st.defaults.currency=g('currency')||st.defaults.currency;
@@ -2462,7 +2508,7 @@ function lineRow(secIdx,itIdx,it){
     '<div class="c-unit">'+lb(t('common.unit'))+'<select data-bind="sections.'+secIdx+'.items.'+itIdx+'.unit" aria-label="'+esc(t('common.unit'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'">'+UNIT_OPTS.map(u=>'<option value="'+u[0]+'"'+(it.unit===u[0]?' selected':'')+'>'+esc(u[1])+'</option>').join('')+'</select></div>'+
     '<div class="c-price">'+lb(t('common.price'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.price" data-type="num" type="number" step="0.01" value="'+(it.needsPrice?'':(Number(it.price)||0))+'" aria-label="'+esc(t('common.price'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'"></div>'+
     '<div class="c-disc">'+lb(t('common.discount'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.discount" data-type="num" type="number" step="0.1" value="'+(Number(it.discount)||0)+'" aria-label="'+esc(t('common.discount'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'"></div>'+
-    '<div class="c-vat">'+lb(t('common.vat'))+'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.vat" data-type="num" type="number" step="0.1" value="'+(Number(it.vat)||0)+'" aria-label="'+esc(t('common.vat'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'"></div>'+
+    '<div class="c-vat">'+lb(t('common.vat'))+(Store.vatApplies()?'<input data-bind="sections.'+secIdx+'.items.'+itIdx+'.vat" data-type="num" type="number" step="0.1" value="'+(Number(it.vat)||0)+'" aria-label="'+esc(t('common.vat'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'">':'<span class="muted" title="'+esc(t('vat.notApplicable'))+'">—</span>')+'</div>'+
     '<div class="c-tot"><span class="muted small only-mobile">'+esc(t('common.lineTotal'))+'</span><span class="tot">'+esc(m(tot,W.currency))+'</span></div>'+
     '<div class="c-acts" style="display:flex;gap:2px;justify-content:flex-end">'+
       '<button class="del" data-act="ai-improve" data-sec="'+secIdx+'" data-item="'+itIdx+'" title="'+esc(t('ai.improve'))+'" aria-label="'+esc(t('ai.improve'))+' '+esc(t('edit.lineN',{n:itIdx+1}))+'">✦</button>'+
@@ -2500,7 +2546,7 @@ function editorHTML(){
   const charges=(W.charges||[]).map((c,i)=>'<div class="line-row" style="grid-template-columns:2fr .8fr .5fr 32px;padding:6px 10px" data-charge="'+i+'">'+
     '<input data-bind="charges.'+i+'.label" aria-label="'+esc(t('edit.chargeLabel'))+'" value="'+esc(c.label||'')+'" placeholder="'+esc(t('edit.chargeLabel'))+'">'+
     '<input data-bind="charges.'+i+'.amount" data-type="num" type="number" step="0.01" value="'+(Number(c.amount)||0)+'">'+
-    '<input data-bind="charges.'+i+'.vat" data-type="num" type="number" step="0.1" value="'+(c.vat!=null?c.vat:S().settings.defaults.vat)+'">'+
+    (Store.vatApplies()?'<input data-bind="charges.'+i+'.vat" data-type="num" type="number" step="0.1" value="'+(c.vat!=null?c.vat:S().settings.defaults.vat)+'">':'<span class="muted">—</span>')+
     '<button class="del" data-act="charge-del" data-idx="'+i+'">✕</button></div>').join('');
   const tplList=Doc.TPL.map(x=>'<button class="tpl-card'+(W.template===x.id?' active':'')+'" data-act="tpl-set" data-tpl="'+x.id+'" style="padding:0"><div class="tpl-meta" style="padding:7px 9px;font-size:11.5px"><span>'+esc(t('doc.tpl.'+x.id))+'</span><span class="tpl-dot" style="background:'+x.dot+'"></span></div></button>').join('');
   return decoratePanels(''+
@@ -2515,6 +2561,7 @@ function editorHTML(){
     '<button class="btn btn-primary" data-act="save">'+esc(t('action.save'))+'</button>'+
   '</div>'+
   (!String((W.company||{}).name||'').trim()?'<div class="card" style="margin-bottom:12px;padding:10px 12px;border-inline-start:3px solid var(--warn)"><div class="row" style="gap:10px;align-items:center"><div style="flex:1;min-width:0">'+esc(t('firstrun.bar'))+'</div><button class="btn btn-sm" data-act="first-run-identity">'+esc(t('firstrun.fill'))+'</button></div></div>':'')+
+  (!Store.vatApplies()?'<div class="card" id="vat-off-bar" style="margin-bottom:12px;padding:10px 12px;border-inline-start:3px solid var(--accent)"><div class="muted small">'+esc(t('vat.offBar'))+'</div></div>':'')+
   (restored?'<div class="card" style="margin-bottom:12px;padding:10px 12px;border-inline-start:3px solid var(--accent)"><div class="row" style="gap:10px;align-items:center"><div style="flex:1;min-width:0">'+esc(t('edit.draftRestored'))+'</div><button class="btn btn-sm" data-act="draft-discard">'+esc(t('action.discard'))+'</button></div></div>':'')+
   '<div class="editor">'+
   '<div class="editor-main">'+
