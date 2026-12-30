@@ -358,6 +358,15 @@ const D = {
 'val.amount':['Montant invalide','مبلغ غير صالح','Invalid amount'],
 'doc.quote':['DEVIS','عرض سعر','QUOTATION'],
 'doc.invoice':['FACTURE','فاتورة','INVOICE'],
+'terms.deposit.pay':['Payable à réception de la facture d’acompte.','يُدفع عند استلام فاتورة التسبيق.','Payable on receipt of the deposit invoice.'],
+'doc.depositTitle':['FACTURE D’ACOMPTE','فاتورة تسبيق','DEPOSIT INVOICE'],
+'doc.onQuote':['Sur devis','على العرض','On quotation'],
+'doc.depositLine':['Acompte sur devis','تسبيق على العرض','Deposit on quotation'],
+'action.deposit':['Facture d’acompte','فاتورة تسبيق','Deposit invoice'],
+'action.depositAsk':['Montant de l’acompte à facturer','مبلغ التسبيق اللي غادي تفوتر','Amount to invoice as a deposit'],
+'action.depositCreate':['Créer','أنشئ','Create'],
+'toast.depositCreated':['Facture d’acompte créée','تخلقت فاتورة التسبيق','Deposit invoice created'],
+'val.depositAmount':['Entrez un montant entre 0 et le reste à payer.','دخل مبلغ بين 0 و الباقي للدفع.','Enter an amount between 0 and the balance due.'],
 'doc.no':['N°','رقم','No.'],
 'doc.date':['Date','التاريخ','Date'],
 'doc.validUntil':['Valable jusqu\'au','صالح حتى','Valid until'],
@@ -450,12 +459,12 @@ function emptyState(){
     settings:{
       company:{name:'',logo:'',address:'',city:'',phone:'',email:'',website:'',ice:'',if:'',rc:'',patente:'',vatNumber:'',siren:'',bank:'',capital:''},
       defaults:{lang:'fr',docLang:'fr',currency:'MAD',vat:20,template:'modern',validity:30,deposit:0,payment:'',delivery:'',notes:''},
-      numbering:{quote:'DEV-{YYYY}-{0000}',invoice:'FAC-{YYYY}-{0000}'},
+      numbering:{quote:'DEV-{YYYY}-{0000}',invoice:'FAC-{YYYY}-{0000}',deposit:'ACO-{YYYY}-{0000}'},
       brand:{color:'#1d4ed8'},
       supabase:{url:'https://vnfvbsvcypfcscyckhjw.supabase.co',key:'sb_publishable_N_8j_qNWarqEJuKnqdm0rQ_VhlsfUbU',syncId:''},
       gemini:{key:'',model:'gemini-3.1-flash-lite'}
     },
-    counters:{quote:1,invoice:1},
+    counters:{quote:1,invoice:1,deposit:1},
     customers:[], products:[], quotes:[], activity:[],
     ui:{lang:'fr'}
   };
@@ -628,6 +637,8 @@ function nextNumber(type){
   return out;
 }
 function bumpCounter(type){ S.counters[type]=(S.counters[type]||1)+1; }
+/* the counter a document draws from: a deposit invoice has its own series */
+function numType(q){ return q&&q.type==='deposit'?'deposit':(q&&q.type==='invoice'?'invoice':'quote'); }
 
 /* ---- calculations ---- */
 function computeTotals(q){
@@ -661,7 +672,9 @@ function computeTotals(q){
   const ttc=round2(taxable+vatTotal);
   const depPct=Number(q.depositPct)||0;
   const deposit=round2(ttc*depPct/100);
-  const paid=round2(Number(q.paidAmount)||0);
+  /* money received against this document, plus whatever its own deposit invoices collected */
+  const depositPaid=round2((((S.quotes)||[]).filter(x=>x&&x.type==='deposit'&&x.parentId===q.id)).reduce((sum,x)=>sum+(Number(x.paidAmount)||0),0));
+  const paid=round2((Number(q.paidAmount)||0)+depositPaid);
   return {subtotal,discount,chargesTotal,taxable,vatGroups,vatTotal,ttc,deposit,balance:round2(ttc-deposit),paid,remaining:round2(Math.max(0,ttc-paid)),lineCount:lines.length};
 }
 
@@ -716,12 +729,12 @@ function setStatus(q,status,by){
 }
 function duplicateQuote(q){
   const c=JSON.parse(JSON.stringify(q));
-  c.id=uid(); c.number=nextNumber(c.type==='invoice'?'invoice':'quote'); c.status='draft';
+  c.id=uid(); c.number=nextNumber(numType(c)); c.status='draft';
   c.issueDate=todayISO(); c.validUntil=addDays(todayISO(),Number(S.settings.defaults.validity)||30);
   c.paidAmount=0;   /* the copy has not been paid: money received belongs to the original */
   c.createdAt=new Date().toISOString(); c.updatedAt=c.createdAt; c.history=[];
   c.sections=c.sections.map(s=>({id:uid(),name:s.name,items:s.items.map(i=>({id:uid(),ref:i.ref,description:i.description,qty:i.qty,unit:i.unit,price:i.price,discount:i.discount,vat:i.vat}))}));
-  bumpCounter(c.type==='invoice'?'invoice':'quote');
+  bumpCounter(numType(c));
   S.quotes.unshift(c); save(); return c;
 }
 function saveCustomer(data){
@@ -866,7 +879,7 @@ window.Store={
   newQuote, defaultItem, upsertQuote, getQuote, deleteQuote, setStatus, duplicateQuote,
   daysSince, lastTouch, needsFollowUp, FOLLOW_DAYS, locale,
   saveCustomer, findCustomerByName, touchCustomerFromQuote, saveProduct, bumpProductUse,
-  stats, defaultTerms, logActivity, resetAll, exportJSON, MAX_AMOUNT, NUMBER_TOKEN, buildNumber, phoneOk, iceOk, overCap, capViolation, backupDue, markBackup, exportBackup, renderBackupBar, importJSON, snapshotBeforeRestore, hasPreRestore, restorePreRestore, defaultVat, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud, syncPending, renderSyncBar, setPending,
+  stats, defaultTerms, logActivity, resetAll, exportJSON, MAX_AMOUNT, numType, NUMBER_TOKEN, buildNumber, phoneOk, iceOk, overCap, capViolation, backupDue, markBackup, exportBackup, renderBackupBar, importJSON, snapshotBeforeRestore, hasPreRestore, restorePreRestore, defaultVat, pullRemote, pushRemotePublic:pushRemote, pushRemote, newSyncId, applyRemote, remoteReady, isRemote, emptyState, stateEmpty, syncWithCloud, syncPending, renderSyncBar, setPending,
   get settings(){return S.settings;}, CUR
 };
 })();
@@ -1037,12 +1050,13 @@ function headBlock(q,L,compact){
   left.appendChild(info);
   wrap.appendChild(left);
   const right=el('div','d-doc-title');
-  const isInv=q.type==='invoice';
-  right.appendChild(el('div','t',esc(I18N.tl(L,isInv?'doc.invoice':'doc.quote'))));
+  const isInv=q.type==='invoice'||q.type==='deposit';
+  right.appendChild(el('div','t',esc(I18N.tl(L,q.type==='deposit'?'doc.depositTitle':(isInv?'doc.invoice':'doc.quote')))));
   right.appendChild(el('div','n',esc(I18N.tl(L,'doc.no'))+' '+esc(q.number||'—')));
   const meta=[];
   meta.push(I18N.tl(L,'doc.date')+' : '+fmtDate(q.issueDate,L));
   if(!isInv && q.validUntil) meta.push(I18N.tl(L,'doc.validUntil')+' : '+fmtDate(q.validUntil,L));
+  if(q.parentNumber) meta.push(I18N.tl(L,'doc.onQuote')+' : <bdi dir="auto">'+esc(q.parentNumber)+'</bdi>');
   if(q.customerRef) meta.push(I18N.tl(L,'doc.ref')+' : '+'<bdi dir="auto">'+esc(q.customerRef)+'</bdi>');
   right.appendChild(el('div','m',meta.join('<br>')));
   wrap.appendChild(right);
@@ -1071,7 +1085,7 @@ function partiesBlock(q,L){
   const l2=[];
   if(q.company&&q.company.phone) l2.push(ltr(q.company.phone));
   if(q.company&&q.company.email) l2.push(esc(q.company.email));
-  if(q.paymentTerms) l2.push(I18N.tl(L,'doc.payment')+' : '+'<bdi dir="auto">'+esc(q.paymentTerms)+'</bdi>');
+  if(q.paymentTerms && !(paymentRecorded(q) && termsAreDefault(q))) l2.push(I18N.tl(L,'doc.payment')+' : '+'<bdi dir="auto">'+esc(q.type==='deposit'&&termsAreDefault(q)?I18N.tl(L,'terms.deposit.pay'):q.paymentTerms)+'</bdi>');
   if(q.deliveryTerms) l2.push(I18N.tl(L,'doc.delivery')+' : '+'<bdi dir="auto">'+esc(q.deliveryTerms)+'</bdi>');
   b2.appendChild(el('div','ln',l2.join('<br>')));
   wrap.appendChild(b2);
@@ -1142,9 +1156,22 @@ function totalsBlock(q,L,tot){
   wrap.appendChild(t);
   return wrap;
 }
+/* a default «acompte 30 %» sentence next to a recorded 18.5 % payment reads as carelessness:
+   when money is already received, the paper states the schedule from the numbers instead */
+/* has any money been recorded against this document or its deposit invoices? */
+function paymentRecorded(q){
+  if((Number(q.paidAmount)||0)>0) return true;
+  return (((Store.state.quotes)||[]).some(x=>x&&x.type==='deposit'&&x.parentId===q.id&&(Number(x.paidAmount)||0)>0));
+}
+function termsAreDefault(q){
+  const t=String(q.paymentTerms||'').trim();
+  if(!t) return true;
+  return ['fr','ar','en'].some(l=>I18N.tl(l,'terms.payment.default').trim()===t);
+}
 function termsBlock(q,L){
   const items=[];
-  if(q.paymentTerms) items.push([I18N.tl(L,'doc.payment'),esc(q.paymentTerms)]);
+  const paidAlready=paymentRecorded(q);
+  if(q.paymentTerms && !(paidAlready && termsAreDefault(q))) items.push([I18N.tl(L,'doc.payment'),esc(q.type==='deposit'&&termsAreDefault(q)?I18N.tl(L,'terms.deposit.pay'):q.paymentTerms)]);
   if(q.deliveryTerms) items.push([I18N.tl(L,'doc.delivery'),esc(q.deliveryTerms)]);
   if(q.validUntil&&q.type!=='invoice') items.push([I18N.tl(L,'doc.validity'),fmtDate(q.validUntil,L)]);
   if(q.exclusions) items.push([I18N.tl(L,'doc.exclusions'),nl2br(q.exclusions)]);
@@ -1166,7 +1193,7 @@ function wordsBlock(q,L,tot){
   if(!tot.ttc) return null;
   const w=amountWords(tot.ttc,q.currency,L);
   const d=el('div','d-words');
-  d.textContent=I18N.tl(L,'doc.words',{d:q.type==='invoice'?I18N.tl(L,'doc.invoice').toLowerCase():I18N.tl(L,'doc.quote').toLowerCase(),w:''}).replace(/:\s*$/,'')+' '+w;
+  d.textContent=I18N.tl(L,'doc.words',{d:(q.type==='deposit'?I18N.tl(L,'doc.depositTitle'):(q.type==='invoice'?I18N.tl(L,'doc.invoice'):I18N.tl(L,'doc.quote'))).toLowerCase(),w:''}).replace(/:\s*$/,'')+' '+w;
   return d;
 }
 
@@ -1906,7 +1933,7 @@ function viewDashboard(){
 let qf={q:'',status:'',customer:'',from:'',to:'',sort:'date',archived:false,type:'quote',open:false};
 function viewQuotes(){
   const wrap=document.createElement('div');
-  const all=S().quotes.filter(q=>(q.type||'quote')===qf.type);
+  const all=S().quotes.filter(q=>qf.type==='invoice'?(q.type==='invoice'||q.type==='deposit'):(q.type||'quote')==='quote');
   let list=all.filter(q=>{
     if(qf.archived){ if(q.status!=='archived') return false; } else if(q.status==='archived') return false;
     if(qf.q){ const s=(q.number+' '+(q.customer||{}).name+' '+((q.customer||{}).company||'')+' '+q.projectTitle).toLowerCase(); if(!s.includes(qf.q.toLowerCase())) return false; }
@@ -1948,7 +1975,7 @@ function viewQuotes(){
   wrap.innerHTML=
   '<div class="row" style="margin-bottom:14px"><h1 style="font-size:22px">'+esc(t('quotes.title'))+'</h1><div class="spacer"></div><button class="btn btn-primary" data-act="new">'+esc(t('action.newQuote'))+'</button></div>'+
   '<div class="tabs"><button data-act="tab" data-type="quote" class="'+(qf.type==='quote'?'active':'')+'">'+esc(t('quotes.devis'))+' ('+S().quotes.filter(q=>(q.type||'quote')==='quote').length+')</button>'+
-  '<button data-act="tab" data-type="invoice" class="'+(qf.type==='invoice'?'active':'')+'">'+esc(t('quotes.invoices'))+' ('+S().quotes.filter(q=>q.type==='invoice').length+')</button></div>'+
+  '<button data-act="tab" data-type="invoice" class="'+(qf.type==='invoice'?'active':'')+'">'+esc(t('quotes.invoices'))+' ('+S().quotes.filter(q=>q.type==='invoice'||q.type==='deposit').length+')</button></div>'+
   '<div class="toolbar'+(qf.open?' open':'')+'">'+
     '<div class="search"><input id="f-q" type="text" aria-label="'+esc(t('quotes.searchPh'))+'" placeholder="'+esc(t('quotes.searchPh'))+'" value="'+esc(qf.q)+'"></div>'+
     '<button class="btn btn-sm filters-toggle" data-act="filters-toggle">'+esc(t('quotes.filters'))+(activeFilters()?' ('+activeFilters()+')':'')+' ▾</button>'+
@@ -2484,6 +2511,7 @@ function editorHTML(){
     '<div class="spacer"></div>'+
     UI.statusSelect(W)+
     '<span class="muted small" id="ed-status-by" style="font-size:11px;max-width:170px">'+esc(statusBy(W))+'</span>'+
+    (savedQ&&W.type!=='deposit'?'<button class="btn btn-sm" data-act="deposit">'+esc(t('action.deposit'))+'</button>':'')+
     '<button class="btn btn-primary" data-act="save">'+esc(t('action.save'))+'</button>'+
   '</div>'+
   (!String((W.company||{}).name||'').trim()?'<div class="card" style="margin-bottom:12px;padding:10px 12px;border-inline-start:3px solid var(--warn)"><div class="row" style="gap:10px;align-items:center"><div style="flex:1;min-width:0">'+esc(t('firstrun.bar'))+'</div><button class="btn btn-sm" data-act="first-run-identity">'+esc(t('firstrun.fill'))+'</button></div></div>':'')+
@@ -2724,7 +2752,7 @@ function save(silent){
   const existing=Store.getQuote(q.id);
   if(!q.number) q.number=Store.nextNumber('quote');
   Store.upsertQuote(Editor.clone(q));
-  if(!existing) Store.bumpCounter(q.type==='invoice'?'invoice':'quote');
+  if(!existing) Store.bumpCounter(Store.numType(q));
   Store.touchCustomerFromQuote(q);
   Store.logActivity('quote',(existing?t('edit.edit'):t('action.newQuote'))+' · '+(q.number||'')+' · '+((q.customer||{}).name||''),{id:q.id});
   Editor.clearDraft(q.id); Editor.setRestored(false);
@@ -2897,6 +2925,46 @@ function draftDiscard(){
   Editor.setRestored(false); Editor.setDirty(false);
   renderFromW();
   toast(t('edit.draftDiscarded'),'ok');
+}
+function depositAsk(){
+  const q=requireSaved(); if(!q) return;
+  const tot=Store.computeTotals(q);
+  const left=Math.max(0, Store.round2(tot.ttc - (Number(tot.paid)||0)));
+  if(!(left>0)){ toast(t('val.depositAmount'),'err'); return; }
+  const pct=Number(q.depositPct)||0;
+  const sugg=pct>0? Store.round2(Math.min(left, tot.ttc*pct/100)) : left;
+  modal({title:t('action.deposit'),
+    bodyHTML:'<div class="field"><label for="dep-amt">'+esc(t('action.depositAsk'))+'</label><input id="dep-amt" type="number" step="0.01" min="0" max="'+left+'" value="'+sugg+'"><div class="hint">'+esc(t('edit.remaining'))+' : '+esc(m(left,q.currency))+'</div></div>',
+    footHTML:'<button class="btn" data-close>'+esc(t('action.cancel'))+'</button><button class="btn btn-primary" data-ok>'+esc(t('action.depositCreate'))+'</button>',
+    onMount:(root,close)=>{
+      const go=()=>{
+        const v=Number((root.querySelector('#dep-amt')||{}).value)||0;
+        if(!(v>0)||v>left){ toast(t('val.depositAmount'),'err'); return; }
+        const rate=dominantRate(q);
+        const d=Editor.clone(q);
+        d.id=Store.uid(); d.type='deposit'; d.status='draft';
+        d.number=Store.nextNumber('deposit');
+        d.parentId=q.id; d.parentNumber=q.number||'';
+        d.issueDate=Store.todayISO(); d.validUntil=''; d.paidAmount=0; d.depositPct=0;
+        d.history=[]; d.createdAt=new Date().toISOString(); d.updatedAt=d.createdAt;
+        d.projectTitle=t('doc.depositLine')+' '+t('doc.onQuote').toLowerCase()+' '+(q.number||'');
+        d.sections=[{id:Store.uid(),name:'',items:[{id:Store.uid(),ref:'',description:t('doc.depositLine')+' '+(q.number||''),qty:1,unit:'forfait',price:Store.round2(v/(1+rate/100)),discount:0,vat:rate}]}];
+        d.charges=[]; d.globalDiscount={type:'percent',value:0};
+        Store.upsertQuote(d); Store.bumpCounter('deposit');
+        Store.logActivity('quote',t('toast.depositCreated')+' · '+d.number,{id:d.id});
+        close();
+        toast(t('toast.depositCreated'),'ok');
+        Editor.setW(null); UI.go('#/quote/'+d.id);
+      };
+      root.querySelector('[data-ok]').addEventListener('click',go);
+    }});
+}
+/* the VAT rate that carries most of the parent document */
+function dominantRate(q){
+  const tot=Store.computeTotals(q);
+  const groups=(tot.vatGroups||[]).slice().sort((a,b)=>b.base-a.base);
+  if(groups.length) return Number(groups[0].rate)||0;
+  return Number(S().settings.defaults.vat)||0;
 }
 function toInvoice(){
   const q=requireSaved(); if(!q) return;
@@ -3114,7 +3182,7 @@ async function aiTranslate(){
   renderFromW(); Editor.markDirty();
   aiOut('<div class="pill accepted">'+esc(t('ai.translated'))+'</div>');
 }
-window.EditorActions={syncTermsToLang,save,preview,downloadPDF,printQ,whatsapp,email,share,shareText,duplicate,del,toInvoice,setStatus,draftDiscard,
+window.EditorActions={syncTermsToLang,save,preview,downloadPDF,printQ,whatsapp,email,share,shareText,duplicate,del,toInvoice,depositAsk,setStatus,draftDiscard,
   lineAdd,lineDel,lineMove,secAdd,secDel,chargeAdd,chargeDel,tplSet,pickCustomer,pickProduct,
   aiParse,aiImprove,aiMissing,aiStructure,aiTranslate,renderFromW,summaryText,requireSaved};
 })();
@@ -3227,6 +3295,7 @@ document.addEventListener('click',e=>{
       const b=panel.querySelector('.panel-toggle'); if(b) b.setAttribute('aria-expanded',String(!now));
     },
     'to-invoice':()=>ed.toInvoice(),
+    'deposit':()=>ed.depositAsk(),
     'line-add':()=>ed.lineAdd(+el.dataset.sec),
     'line-del':()=>ed.lineDel(+el.dataset.sec,+el.dataset.item),
     'line-up':()=>ed.lineMove(+el.dataset.sec,+el.dataset.item,-1),
