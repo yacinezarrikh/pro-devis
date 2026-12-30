@@ -379,6 +379,7 @@ const D = {
 'doc.vatTotal':['Total TVA','مجموع الضريبة','Total VAT'],
 'doc.totalTTC':['TOTAL TTC','المجموع مع الضريبة','TOTAL incl. tax'],
 'doc.deposit':['Acompte à la commande','التسبيق عند الطلب','Deposit on order'],
+'doc.paid':['Acompte reçu','المبلغ المستلم','Received'],
 'doc.balance':['Solde à payer','الباقي للدفع','Balance due'],
 'doc.words':['Arrêtée la présente {d} à la somme de : {w}','أُوقفت هذه الوثيقة على مبلغ: {w}','This quotation is established for the amount of: {w}'],
 'doc.payment':['Conditions de paiement','شروط الدفع','Payment terms'],
@@ -659,7 +660,8 @@ function computeTotals(q){
   const ttc=round2(taxable+vatTotal);
   const depPct=Number(q.depositPct)||0;
   const deposit=round2(ttc*depPct/100);
-  return {subtotal,discount,chargesTotal,taxable,vatGroups,vatTotal,ttc,deposit,balance:round2(ttc-deposit),lineCount:lines.length};
+  const paid=round2(Number(q.paidAmount)||0);
+  return {subtotal,discount,chargesTotal,taxable,vatGroups,vatTotal,ttc,deposit,balance:round2(ttc-deposit),paid,remaining:round2(Math.max(0,ttc-paid)),lineCount:lines.length};
 }
 
 /* ---- status / expiry ---- */
@@ -1127,7 +1129,11 @@ function totalsBlock(q,L,tot){
   tot.vatGroups.forEach(g=>add(I18N.tl(L,'doc.vatLine',{r:g.rate}),fmtMoney(g.amount,cur,L)));
   if(!tot.vatGroups.length) add(I18N.tl(L,'doc.vatTotal'),fmtMoney(0,cur,L));
   add(I18N.tl(L,'doc.totalTTC'),fmtMoney(tot.ttc,cur,L),'grand');
-  if(tot.deposit>0){
+  /* money already received must appear on the paper, or the client is asked for it twice */
+  if(tot.paid>0){
+    add(I18N.tl(L,'doc.paid'),fmtMoney(tot.paid,cur,L),'deposit');
+    add(I18N.tl(L,'doc.balance'),fmtMoney(tot.remaining,cur,L),'deposit');
+  } else if(tot.deposit>0){
     add(I18N.tl(L,'doc.deposit')+' ('+Store.fmtNum(q.depositPct,0)+'%)',fmtMoney(tot.deposit,cur,L),'deposit');
     add(I18N.tl(L,'doc.balance'),fmtMoney(tot.balance,cur,L),'deposit');
   }
@@ -2586,14 +2592,13 @@ function totalsHTML(tot){
   if(tot.chargesTotal>0) rows.push('<div class="tr"><span>'+esc(t('edit.extraCharges'))+'</span><strong class="num">'+esc(m(tot.chargesTotal,cur))+'</strong></div>');
   tot.vatGroups.forEach(g=>rows.push('<div class="tr muted"><span>'+esc(t('doc.vatLine',{r:g.rate}))+' ('+esc(m(g.base,cur))+')</span><span class="num">'+esc(m(g.amount,cur))+'</span></div>'));
   rows.push('<div class="tr big"><span>'+esc(t('edit.totalTTC'))+'</span><span class="num">'+esc(m(tot.ttc,cur))+'</span></div>');
-  if(tot.deposit>0){
-    rows.push('<div class="tr muted"><span>'+esc(t('edit.depositAmount'))+' '+esc(Store.fmtNum(W.depositPct,0))+'%</span><span class="num">'+esc(m(tot.deposit,cur))+'</span></div>');
-    rows.push('<div class="tr"><span>'+esc(t('edit.balance'))+'</span><strong class="num">'+esc(m(tot.balance,cur))+'</strong></div>');
-  }
-  const paid=Number(W.paidAmount)||0;
+  const paid=Number(tot.paid)||0;
   if(paid>0){
     rows.push('<div class="tr"><span>'+esc(t('edit.paidReceived'))+'</span><strong class="num">'+esc(m(paid,cur))+'</strong></div>');
-    rows.push('<div class="tr big"><span>'+esc(t('edit.remaining'))+'</span><span class="num">'+esc(m(Math.max(0,tot.ttc-paid),cur))+'</span></div>');
+    rows.push('<div class="tr big"><span>'+esc(t('edit.remaining'))+'</span><span class="num">'+esc(m(tot.remaining,cur))+'</span></div>');
+  } else if(tot.deposit>0){
+    rows.push('<div class="tr muted"><span>'+esc(t('edit.depositAmount'))+' '+esc(Store.fmtNum(W.depositPct,0))+'%</span><span class="num">'+esc(m(tot.deposit,cur))+'</span></div>');
+    rows.push('<div class="tr"><span>'+esc(t('edit.balance'))+'</span><strong class="num">'+esc(m(tot.balance,cur))+'</strong></div>');
   }
 
   return rows.join('');
