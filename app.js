@@ -388,6 +388,7 @@ const D = {
 'doc.client':['Client','الزبون','Customer'],
 'doc.billTo':['Adressé à','موجه إلى','Bill to'],
 'doc.from':['Émetteur','المُصدر','From'],
+'doc.to':['Adressé à','المرسل إليه','Billed to'],
 'doc.project':['Objet','الموضوع','Subject'],
 'doc.ref':['Réf.','المرجع','Ref.'],
 'doc.designation':['Désignation','البيان','Description'],
@@ -1366,7 +1367,7 @@ function renderFull(q){
 }
 function previewHTML(q,scale){ return renderPages(q,{scale:scale||0.55}); }
 
-window.Doc={TPL,tplById,buildPages,renderPages,renderFull,previewHTML,amountWords,esc,PAGE_W,PAGE_H};
+window.Doc={TPL,tplById,buildPages,renderPages,renderFull,previewHTML,amountWords,esc,PAGE_W,PAGE_H,vatAppliesFor,exemptText,termsAreDefault,paymentRecorded};
 })();
 /* pdf — print pipeline + direct PDF download */
 (function(){
@@ -1401,7 +1402,206 @@ function loadLibs(){
   });
   return libP;
 }
+/* ---- text PDF: real text, not a picture of a page ---- */
+let amiriB64=null, amiriLoading=null;
+function hex2rgb(h){ h=String(h||'#1d4ed8').replace('#',''); if(h.length===3) h=h.split('').map(c=>c+c).join(''); const n=parseInt(h,16); return [(n>>16)&255,(n>>8)&255,n&255]; }
+function assetUrl(name){
+  const tag=document.querySelector('script[src*="app.js"]');
+  const m=(tag&&tag.src||'').match(/[?&]v=([\w.]+)/);
+  return name+(m?'?v='+m[1]:'');
+}
+/* the Arabic font is 431 KB: it loads the first time an Arabic PDF is made, then stays cached */
+function loadAmiri(){
+  if(amiriB64) return Promise.resolve(amiriB64);
+  if(amiriLoading) return amiriLoading;
+  amiriLoading=fetch(assetUrl('Amiri-Regular.ttf')).then(r=>{
+    if(!r.ok) throw new Error('font');
+    return r.arrayBuffer();
+  }).then(buf=>{
+    const u8=new Uint8Array(buf); let bin=''; const CH=0x8000;
+    for(let i=0;i<u8.length;i+=CH) bin+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));
+    amiriB64=btoa(bin); return amiriB64;
+  }).catch(e=>{ amiriLoading=null; throw e; });
+  return amiriLoading;
+}
+async function downloadText(q){
+  await loadLibs();
+  if(!window.jspdf) throw new Error('lib');
+  const L=q.lang||'fr', isAR=L==='ar';
+  const {jsPDF}=window.jspdf;
+  const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+  if(isAR){ pdf.addFileToVFS('Amiri.ttf', await loadAmiri()); pdf.addFont('Amiri.ttf','Amiri','normal'); pdf.addFont('Amiri.ttf','Amiri','bold'); }
+  const F=isAR?'Amiri':'helvetica';
+  const t=(k,p)=>I18N.tl(L,k,p);
+  const tot=Store.computeTotals(q);
+  const cur=q.currency||'MAD';
+  const M=12, W=210-M*2, RIGHT=210-M;
+  const accent=hex2rgb((Doc.tplById(q.template)||{}).accent);
+  const isInv=q.type==='invoice', isDep=q.type==='deposit';
+  const title=t(isDep?'doc.depositTitle':(isInv?'doc.invoice':'doc.quote'));
+  /* money keeps Latin digits and the ISO code in every language: the Arabic shaper would reverse
+     a mixed Arabic/number string, and Moroccan invoices use Latin digits anyway */
+  const money=v=>Store.fmtMoney(v,cur,'fr');
+  let y=16;
+  let fst={size:9,bold:false,color:[17,24,39]};
+  const setFont=(size,bold,color)=>{ fst={size:size,bold:!!bold,color:color||[17,24,39]}; };
+  /* Arabic runs use Amiri (shaped by jsPDF); Latin runs and every number keep Helvetica, or the
+     Arabic shaper would reverse the digits and the money with them */
+  const put=(s,x,yy,opt)=>{
+    if(s==null||s==='') return;
+    const str=String(s);
+    const ar=/[\u0600-\u06FF]/.test(str);
+    pdf.setFont(ar?'Amiri':'helvetica',(!ar&&fst.bold)?'bold':'normal');
+    pdf.setFontSize(fst.size);
+    pdf.setTextColor(fst.color[0],fst.color[1],fst.color[2]);
+    pdf.text(str,x,yy,opt||{});
+  };
+  const line=(x1,y1,x2,y2,col,w)=>{ const c=col||[226,232,240]; pdf.setDrawColor(c[0],c[1],c[2]); pdf.setLineWidth(w||0.2); pdf.line(x1,y1,x2,y2); };
+  const wrap=(s,w)=>{ const out=pdf.splitTextToSize(String(s||''),w); return Array.isArray(out)?out:[out]; };
+
+  /* header: company on the left, document identity on the right */
+  const co=q.company||{};
+  const coLines=[co.address,co.city,co.phone,co.email,co.website,
+    (co.ice?('ICE '+co.ice):''),(co.if?('IF '+co.if):''),(co.rc?('RC '+co.rc):'')].filter(x=>x&&String(x).trim());
+  setFont(13,true); put(co.name||'Votre entreprise',M,y);
+  let yl=y+5;
+  setFont(7.6,false,[71,85,105]);
+  coLines.slice(0,5).forEach(l=>{ put(l,M,yl); yl+=3.6; });
+  const meta=[t('doc.no')+' '+(q.number||'—'), t('doc.date')+' : '+Store.fmtDate(q.issueDate,L)];
+  if(!isInv&&!isDep&&q.validUntil) meta.push(t('doc.validUntil')+' : '+Store.fmtDate(q.validUntil,L));
+  if(q.parentNumber) meta.push(t('doc.onQuote')+' : '+q.parentNumber);
+  let ym=y;
+  setFont(17,true,accent); put(title,RIGHT,ym,{align:'right'});
+  ym+=5.5; setFont(8,false,[71,85,105]);
+  meta.forEach(m2=>{ put(m2,RIGHT,ym,{align:'right'}); ym+=3.8; });
+  y=Math.max(yl,ym)+5;
+  line(M,y,RIGHT,y,[accent[0],accent[1],accent[2]],0.7); y+=6;
+
+  /* parties */
+  const cust=q.customer||{};
+  const boxW=(W-6)/2;
+  const custLines=[cust.company,cust.address,cust.phone,cust.email,cust.ice?('ICE '+cust.ice):''].filter(x=>x&&String(x).trim());
+  setFont(6.8,true,[100,116,139]); put(t('doc.to').toUpperCase(),M,y);
+  put(t('doc.from').toUpperCase(),M+boxW+6,y);
+  let yc=y+4.6, yf=y+4.6;
+  setFont(9.4,true); put(cust.name||'—',M,yc); yc+=4.4;
+  setFont(8,false,[51,65,85]); custLines.slice(0,4).forEach(l=>{ wrap(l,boxW-2).forEach(x=>{ put(x,M,yc); yc+=3.7; }); });
+  setFont(9.4,true); put(co.name||'—',M+boxW+6,yf); yf+=4.4;
+  setFont(8,false,[51,65,85]);
+  [co.phone,co.email].filter(Boolean).slice(0,2).forEach(l=>{ put(l,M+boxW+6,yf); yf+=3.7; });
+  y=Math.max(yc,yf)+4;
+
+  /* line table */
+  const cols=[0,86,98,112,134,148,186];
+  const head=[t('common.description'),t('common.qty'),t('common.unit'),t('common.price'),t('common.discount'),t('common.lineTotal')];
+  const drawHead=()=>{
+    pdf.setFillColor(244,246,250); pdf.rect(M,y,W,7,'F');
+    setFont(6.8,true,[100,116,139]);
+    head.forEach((h,i)=>{ if(i===0) put(h,M+2,y+4.6); else put(h,M+cols[i+1]-(i===5?2:0),y+4.6,{align:'right'}); });
+    y+=7; setFont(8.2,false,[17,24,39]);
+  };
+  const needRow=h=>{ if(y+h>297-28){ pdf.addPage(); y=16; drawHead(); } };
+  drawHead();
+  (q.sections||[]).forEach(sec=>{
+    if(sec.name){ needRow(6); setFont(8.6,true); put(sec.name,M+2,y+4); setFont(8.2,false,[17,24,39]); y+=6; line(M,y,RIGHT,y,[241,245,249],0.2); }
+    (sec.items||[]).forEach(it=>{
+      const lines=wrap(it.description||'',cols[1]-6);
+      const h=Math.max(6,lines.length*3.9+2.4);
+      needRow(h);
+      let yy=y+4.2;
+      lines.forEach(l=>{ put(l,M+2,yy); yy+=3.9; });
+      setFont(8.2,false,[51,65,85]);
+      put(String(Number(it.qty)||0).replace('.',','),M+cols[2],y+4.2,{align:'right'});
+      put(String(it.unit||'u'),M+cols[3]-2,y+4.2,{align:'right'});
+      put(money(Number(it.price)||0),M+cols[4],y+4.2,{align:'right'});
+      put((Number(it.discount)||0)?(Store.fmtNum(it.discount,1)+'%'):'—',M+cols[5],y+4.2,{align:'right'});
+      setFont(8.2,true,[17,24,39]);
+      put(money(Store.round2((Number(it.qty)||0)*(Number(it.price)||0)*(1-(Number(it.discount)||0)/100))),RIGHT-2,y+4.2,{align:'right'});
+      y+=h; line(M,y,RIGHT,y,[241,245,249],0.2);
+    });
+  });
+
+  /* totals */
+  y+=4;
+  const tRow=(label,value,opt)=>{
+    const o=opt||{}; needRow(6);
+    setFont(o.big?9.6:8.4,o.big?true:false,o.muted?[100,116,139]:[17,24,39]);
+    put(label,M+100,y+4);
+    put(value,RIGHT-2,y+4,{align:'right'});
+    if(o.big){ line(M+100,y+6,RIGHT,y+6,[accent[0],accent[1],accent[2]],0.4); }
+    y+=o.big?7.4:5.2;
+  };
+  tRow(t('doc.subtotal'),money(tot.subtotal));
+  if(tot.discount>0) tRow(t('doc.globalDiscount'),'− '+money(tot.discount),{muted:true});
+  if(tot.chargesTotal>0) tRow(t('edit.extraCharges'),money(tot.chargesTotal),{muted:true});
+  tot.vatGroups.forEach(g=>tRow(t('doc.vatLine',{r:g.rate}),money(g.amount),{muted:true}));
+  if(!tot.vatGroups.length){
+    const paidAlready=Doc.paymentRecorded?Doc.paymentRecorded(q):false;
+    if(!Doc.vatAppliesFor(q)){
+      setFont(8,false,[71,85,105]); wrap(Doc.exemptText(L),W-100).forEach(l=>{ put(l,M+100,y+3.6); y+=3.8; });
+    } else tRow(t('doc.vatTotal'),money(0),{muted:true});
+  }
+  tRow(t('doc.totalTTC'),money(tot.ttc),{big:true});
+  if(tot.paid>0){
+    tRow(t('doc.paid'),money(tot.paid),{muted:true});
+    tRow(t('doc.balance'),money(tot.remaining),{muted:true});
+  } else if(tot.deposit>0){
+    tRow(t('doc.deposit')+' ('+Store.fmtNum(q.depositPct,0)+'%)',money(tot.deposit),{muted:true});
+    tRow(t('doc.balance'),money(tot.balance),{muted:true});
+  }
+
+  /* amount in words */
+  y+=3;
+  setFont(8.6,false,[51,65,85]);
+  const words=Doc.amountWords(tot.ttc,cur,L);
+  const wordsLine=t('doc.words',{d:title.toLowerCase(),w:words}).replace(/:\s*$/,'');
+  wrap(wordsLine,W).forEach(l=>{ needRow(4.4); put(l,M,y+3.8); y+=4.1; });
+
+  /* terms */
+  const blocks=[];
+  const paidAlready2=Doc.paymentRecorded?Doc.paymentRecorded(q):false;
+  if(q.paymentTerms && !(paidAlready2 && Doc.termsAreDefault(q))) blocks.push([t('doc.payment'), q.type==='deposit'&&Doc.termsAreDefault(q)?t('terms.deposit.pay'):q.paymentTerms]);
+  if(q.deliveryTerms) blocks.push([t('doc.delivery'),q.deliveryTerms]);
+  if(q.exclusions) blocks.push([t('doc.exclusions'),q.exclusions]);
+  if(q.notes) blocks.push([t('doc.notes'),q.notes]);
+  if(blocks.length){
+    y+=2;
+    blocks.forEach(([k,v])=>{
+      needRow(10);
+      setFont(6.8,true,[100,116,139]); put(String(k).toUpperCase(),M,y+3.6); y+=4.4;
+      setFont(8,false,[51,65,85]); wrap(v,W/1.4).forEach(l=>{ needRow(4); put(l,M,y+3.4); y+=3.8; });
+      y+=1.4;
+    });
+  }
+
+  /* signature */
+  const sigY=Math.min(297-24,y+8);
+  if(sigY>y+4){
+    setFont(6.8,false,[100,116,139]);
+    const bw=(W-8)/3;
+    [t('doc.signClient'),t('doc.signCompany'),t('doc.stamp')].forEach((lb,i)=>{
+      const x=M+i*(bw+4);
+      pdf.setDrawColor(203,213,225); pdf.setLineWidth(0.2); pdf.rect(x,sigY,bw,14);
+      put(lb,x+2,sigY+4);
+    });
+  }
+
+  /* footer on every page */
+  const pages=pdf.getNumberOfPages();
+  for(let p=1;p<=pages;p++){
+    pdf.setPage(p);
+    setFont(7,false,[148,163,184]);
+    put((q.number||'')+' · '+t('doc.page',{p:p,t:pages}),105,297-8,{align:'center'});
+  }
+  pdf.save(fileName(q));
+  return {pages};
+}
+
 async function download(q){
+  try{ return await downloadText(q); }
+  catch(e){ console.warn('text pdf failed, falling back to the image pdf', e); return downloadRaster(q); }
+}
+async function downloadRaster(q){
   await loadLibs();
   if(typeof html2canvas!=='function'||!window.jspdf) throw new Error('lib');
   await inlineStyles();
