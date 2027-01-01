@@ -151,6 +151,10 @@ const D = {
 'edit.client':['Client','الزبون','Customer'],
 'edit.details':['Informations du devis','معلومات العرض','Quote details'],
 'edit.items':['Lignes du devis','سطور العرض','Quote lines'],
+'edit.details.invoice':['Informations de la facture','معلومات الفاتورة','Invoice details'],
+'edit.details.deposit':['Informations de la facture d’acompte','معلومات فاتورة التسبيق','Deposit invoice details'],
+'edit.items.invoice':['Lignes de la facture','سطور الفاتورة','Invoice lines'],
+'edit.items.deposit':['Lignes de la facture d’acompte','سطور فاتورة التسبيق','Deposit invoice lines'],
 'edit.template':['Modèle','القالب','Template'],
 'edit.totals':['Totaux','المجاميع','Totals'],
 'edit.notes':['Notes & conditions','ملاحظات و شروط','Notes & terms'],
@@ -2796,7 +2800,7 @@ function editorHTML(){
         fld('customer.taxId',t('edit.taxId'),{ltr:true})+
         fld('customer.ice','ICE',{ltr:true})+
       '</div></div>'+
-    '<div class="panel"><div class="panel-head"><span class="step">3</span><h3>'+esc(t('edit.details'))+'</h3></div>'+
+    '<div class="panel"><div class="panel-head"><span class="step">3</span><h3>'+esc(t(W.type==='deposit'?'edit.details.deposit':(W.type==='invoice'?'edit.details.invoice':'edit.details')))+'</h3></div>'+
       '<div class="panel-body grid g3">'+
         fld('number',t('common.number'),{ltr:true})+
         fld('issueDate',t('edit.issueDate'),{type:'date'})+
@@ -2807,7 +2811,7 @@ function editorHTML(){
         fld('projectTitle',t('edit.projectTitle'),{full:true})+
         fld('projectDescription',t('edit.projectDesc'),{type:'textarea',full:true,rows:2})+
       '</div></div>'+
-    '<div class="panel"><div class="panel-head"><span class="step">4</span><h3>'+esc(t('edit.items'))+'</h3><div class="spacer"></div><button class="btn btn-sm" data-act="pick-product">'+esc(t('edit.pickProduct'))+'</button></div>'+
+    '<div class="panel"><div class="panel-head"><span class="step">4</span><h3>'+esc(t(W.type==='deposit'?'edit.items.deposit':(W.type==='invoice'?'edit.items.invoice':'edit.items')))+'</h3><div class="spacer"></div><button class="btn btn-sm" data-act="pick-product">'+esc(t('edit.pickProduct'))+'</button></div>'+
       '<div class="panel-body" id="lines-body">'+linesHTML()+
         '<div class="row" style="margin-top:8px"><button class="btn btn-sm" data-act="sec-add">'+esc(t('action.addSection'))+'</button></div>'+
       '</div></div>'+
