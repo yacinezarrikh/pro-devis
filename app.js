@@ -408,6 +408,9 @@ const D = {
 'doc.paid':['Acompte reçu','المبلغ المستلم','Received'],
 'doc.balance':['Solde à payer','الباقي للدفع','Balance due'],
 'doc.words':['Arrêtée la présente {d} à la somme de : {w}','أُوقفت هذه الوثيقة على مبلغ: {w}','This quotation is established for the amount of: {w}'],
+'doc.words.quote':['Arrêté le présent devis à la somme de : {w}','أُوقفت هذه الوثيقة على مبلغ: {w}','This quotation is established for the amount of: {w}'],
+'doc.words.invoice':['Arrêtée la présente facture à la somme de : {w}','أُوقفت هذه الوثيقة على مبلغ: {w}','This invoice is established for the amount of: {w}'],
+'doc.words.deposit':['Arrêtée la présente facture d’acompte à la somme de : {w}','أُوقفت هذه الوثيقة على مبلغ: {w}','This deposit invoice is established for the amount of: {w}'],
 'doc.payment':['Conditions de paiement','شروط الدفع','Payment terms'],
 'doc.delivery':['Délai d\'exécution','مدة التنفيذ','Delivery time'],
 'doc.validity':['Validité','الصلاحية','Validity'],
@@ -1240,7 +1243,8 @@ function wordsBlock(q,L,tot){
   if(!tot.ttc) return null;
   const w=amountWords(tot.ttc,q.currency,L);
   const d=el('div','d-words');
-  d.textContent=I18N.tl(L,'doc.words',{d:(q.type==='deposit'?I18N.tl(L,'doc.depositTitle'):(q.type==='invoice'?I18N.tl(L,'doc.invoice'):I18N.tl(L,'doc.quote'))).toLowerCase(),w:''}).replace(/:\s*$/,'')+' '+w;
+  const wKey=q.type==='deposit'?'doc.words.deposit':(q.type==='invoice'?'doc.words.invoice':'doc.words.quote');
+  d.textContent=I18N.tl(L,wKey,{w:''}).replace(/:\s*$/,'')+' '+w;
   return d;
 }
 
@@ -1554,7 +1558,8 @@ async function downloadText(q){
   y+=3;
   setFont(8.6,false,[51,65,85]);
   const words=Doc.amountWords(tot.ttc,cur,L);
-  const wordsLine=t('doc.words',{d:title.toLowerCase(),w:words}).replace(/:\s*$/,'');
+  const wKey2=q.type==='deposit'?'doc.words.deposit':(q.type==='invoice'?'doc.words.invoice':'doc.words.quote');
+  const wordsLine=t(wKey2,{w:words}).replace(/:\s*$/,'');
   wrap(wordsLine,W).forEach(l=>{ needRow(4.4); put(l,M,y+3.8); y+=4.1; });
 
   /* terms */
